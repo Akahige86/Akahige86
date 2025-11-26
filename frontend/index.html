@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Application</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Welcome Screen -->
+        <div id="welcome-screen" class="screen active">
+            <h1>Quiz Application</h1>
+            <p class="subtitle">Test your knowledge with our interactive quiz!</p>
+            <div class="greeting" id="greeting"></div>
+            <button class="btn btn-primary" onclick="startQuiz()">Start Quiz</button>
+        </div>
+
+        <!-- Quiz Screen -->
+        <div id="quiz-screen" class="screen">
+            <div class="progress-bar">
+                <div class="progress" id="progress"></div>
+            </div>
+            <div class="question-counter">
+                Question <span id="current-question">1</span> of <span id="total-questions">10</span>
+            </div>
+            <div class="question-card">
+                <h2 id="question-text"></h2>
+                <div id="options-container" class="options-container"></div>
+            </div>
+            <button class="btn btn-secondary" onclick="nextQuestion()" id="next-btn" style="display:none;">Next Question</button>
+        </div>
+
+        <!-- Results Screen -->
+        <div id="results-screen" class="screen">
+            <h1>Quiz Complete!</h1>
+            <div class="results-card">
+                <div class="score-circle">
+                    <div class="score-text">
+                        <span id="score-percentage">0</span>%
+                    </div>
+                </div>
+                <h2 id="result-message"></h2>
+                <div class="score-details">
+                    <p>You got <span id="correct-answers">0</span> out of <span id="total-answers">0</span> correct</p>
+                </div>
+                <button class="btn btn-primary" onclick="restartQuiz()">Try Again</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="wailsjs/runtime/runtime.js"></script>
+    <script src="wailsjs/go/main/App.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "quizapp",
+  "outputfilename": "quizapp",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "Quiz App",
+    "email": "quiz@app.com"
+  },
+  "info": {
+    "companyName": "QuizApp",
+    "productName": "Quiz Application",
+    "productVersion": "1.0.0",
+    "copyright": "Copyright.........",
+    "comments": "A simple quiz application built with Wails"
+  }
+}
