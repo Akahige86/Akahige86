@@ -1,10 +1,11 @@
-# Quiz Application
+# LFCS Exam Preparation Quiz
 
-A simple and interactive quiz application built with Go and Wails that runs on both web and desktop platforms.
+An interactive quiz application built with Go and Wails to help you prepare for the Linux Foundation Certified System Administrator (LFCS) exam. Runs on both web and desktop platforms.
 
 ## Features
 
-- 10 diverse quiz questions covering various topics
+- 20 LFCS-focused questions covering essential Linux system administration topics
+- Topics include: file permissions, process management, user management, networking, storage, systemd, cron, and more
 - Beautiful, modern UI with smooth animations
 - Real-time answer feedback
 - Score calculation with performance messages
@@ -92,25 +93,37 @@ wails build -platform linux/amd64
 └── README.md           # This file
 ```
 
-## How to Play
+## How to Use
 
 1. Launch the application
 2. Click "Start Quiz" on the welcome screen
-3. Read each question carefully
+3. Read each LFCS-related question carefully
 4. Click on your chosen answer
 5. The app will show if your answer is correct (green) or incorrect (red)
 6. Click "Next Question" to proceed
 7. View your final score and performance message
-8. Click "Try Again" to restart the quiz
+8. Click "Try Again" to practice more
+
+## LFCS Topics Covered
+
+- **Essential Commands**: chmod, grep, find, tar, file permissions
+- **User & Group Management**: useradd, usermod, /etc/passwd
+- **Process Management**: ps, kill, signals
+- **System Services**: systemd, systemctl
+- **Storage & Filesystems**: LVM, /etc/fstab, du, df
+- **Networking**: ifconfig, network configuration
+- **Logging**: /var/log directory structure
+- **Task Scheduling**: cron daemon and crontab
+- **I/O Redirection**: stdout, stderr redirection
 
 ## Quiz Features
 
-- **10 Questions**: Covering topics like geography, programming, history, and science
+- **20 Questions**: Covering core LFCS exam domains
 - **Multiple Choice**: Each question has 4 options
 - **Instant Feedback**: See if your answer is correct immediately
 - **Progress Tracking**: Visual progress bar shows your position in the quiz
 - **Performance Scoring**: Get a personalized message based on your score
-  - 100%: Perfect score message
+  - 100%: Perfect score - LFCS ready!
   - 80-99%: Excellent performance
   - 60-79%: Good job
   - 40-59%: Room for improvement
@@ -118,17 +131,25 @@ wails build -platform linux/amd64
 
 ## Customization
 
-### Adding More Questions
+### Adding More LFCS Questions
 
 Edit the `GetQuestions()` function in `app.go` to add more questions:
 
 ```go
 {
-    Question: "Your question here?",
-    Options:  []string{"Option 1", "Option 2", "Option 3", "Option 4"},
+    Question: "Which command creates a logical volume?",
+    Options:  []string{"lvcreate", "vgcreate", "pvcreate", "lvmcreate"},
     Answer:   0, // Index of correct answer (0-3)
 },
 ```
+
+Focus on LFCS exam domains:
+- Essential Commands (25%)
+- Operation of Running Systems (20%)
+- User and Group Management (10%)
+- Networking (12%)
+- Service Configuration (20%)
+- Storage Management (13%)
 
 ### Changing the UI
 
@@ -145,10 +166,14 @@ Update `frontend/app.js` for frontend behavior changes or `app.go` for backend l
 - **HTML/CSS/JavaScript**: Frontend interface
 - **Embedded File System**: All frontend assets are embedded in the binary
 
+## About LFCS
+
+The Linux Foundation Certified System Administrator (LFCS) exam is a performance-based certification that validates your ability to perform essential system administration tasks on Linux systems. This quiz app helps you prepare by testing your knowledge of key concepts.
+
 ## License
 
 This project is open source and available for educational purposes.
 
 ## Contributing
 
-Feel free to submit issues or pull requests to improve the quiz application!
+Feel free to submit issues or pull requests to add more LFCS questions and improve the quiz application!

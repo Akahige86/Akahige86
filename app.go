@@ -43,58 +43,108 @@ func (a *App) startup(ctx context.Context) {
 	rand.Seed(time.Now().UnixNano())
 }
 
-// GetQuestions returns a set of quiz questions
+// GetQuestions returns a set of LFCS exam preparation questions
 func (a *App) GetQuestions() []Question {
 	questions := []Question{
 		{
-			Question: "What is the capital of France?",
-			Options:  []string{"London", "Berlin", "Paris", "Madrid"},
-			Answer:   2,
+			Question: "Which command is used to change file permissions in Linux?",
+			Options:  []string{"chown", "chmod", "chgrp", "chperm"},
+			Answer:   1,
 		},
 		{
-			Question: "Which programming language is known for its simplicity and is used for backend development?",
-			Options:  []string{"Python", "JavaScript", "C++", "Go"},
-			Answer:   3,
-		},
-		{
-			Question: "What does HTML stand for?",
-			Options:  []string{"Hypertext Markup Language", "High Tech Modern Language", "Home Tool Markup Language", "Hyperlinks and Text Markup Language"},
+			Question: "What is the default permission for a newly created directory (with umask 0022)?",
+			Options:  []string{"755", "644", "777", "666"},
 			Answer:   0,
 		},
 		{
-			Question: "What is 2 + 2?",
-			Options:  []string{"3", "4", "5", "6"},
+			Question: "Which command displays currently running processes?",
+			Options:  []string{"ls", "ps", "top", "proc"},
 			Answer:   1,
 		},
 		{
-			Question: "Which planet is known as the Red Planet?",
-			Options:  []string{"Venus", "Mars", "Jupiter", "Saturn"},
+			Question: "What does the 'systemctl enable servicename' command do?",
+			Options:  []string{"Start the service immediately", "Configure the service to start at boot", "Stop the service", "Restart the service"},
 			Answer:   1,
 		},
 		{
-			Question: "Who wrote 'Romeo and Juliet'?",
-			Options:  []string{"Charles Dickens", "William Shakespeare", "Jane Austen", "Mark Twain"},
+			Question: "Which file contains user account information in Linux?",
+			Options:  []string{"/etc/shadow", "/etc/passwd", "/etc/group", "/etc/users"},
 			Answer:   1,
 		},
 		{
-			Question: "What is the largest ocean on Earth?",
-			Options:  []string{"Atlantic Ocean", "Indian Ocean", "Arctic Ocean", "Pacific Ocean"},
+			Question: "What command would you use to create a compressed tar archive?",
+			Options:  []string{"tar -xzf", "tar -czf", "tar -tvf", "gzip -c"},
+			Answer:   1,
+		},
+		{
+			Question: "Which command displays the disk usage of directories and files?",
+			Options:  []string{"df", "du", "fdisk", "lsblk"},
+			Answer:   1,
+		},
+		{
+			Question: "What is the purpose of the /etc/fstab file?",
+			Options:  []string{"Store user passwords", "Configure network interfaces", "Define filesystems to mount at boot", "List installed packages"},
+			Answer:   2,
+		},
+		{
+			Question: "Which command is used to add a new user in Linux?",
+			Options:  []string{"adduser", "useradd", "newuser", "Both A and B"},
 			Answer:   3,
 		},
 		{
-			Question: "In what year did World War II end?",
-			Options:  []string{"1943", "1944", "1945", "1946"},
-			Answer:   2,
-		},
-		{
-			Question: "What is the smallest prime number?",
-			Options:  []string{"0", "1", "2", "3"},
-			Answer:   2,
-		},
-		{
-			Question: "Which element has the chemical symbol 'O'?",
-			Options:  []string{"Gold", "Oxygen", "Osmium", "Oganesson"},
+			Question: "What does the 'grep -r' command do?",
+			Options:  []string{"Remove files", "Search recursively through directories", "Reverse the search pattern", "Read from a file"},
 			Answer:   1,
+		},
+		{
+			Question: "Which directory contains system log files?",
+			Options:  []string{"/var/log", "/etc/log", "/usr/log", "/home/log"},
+			Answer:   0,
+		},
+		{
+			Question: "What command shows network interface configuration?",
+			Options:  []string{"netstat", "ifconfig", "ipconfig", "netconf"},
+			Answer:   1,
+		},
+		{
+			Question: "Which signal does 'kill -9' send to a process?",
+			Options:  []string{"SIGTERM", "SIGKILL", "SIGHUP", "SIGSTOP"},
+			Answer:   1,
+		},
+		{
+			Question: "What does LVM stand for?",
+			Options:  []string{"Linux Virtual Machine", "Logical Volume Manager", "Local Volume Mount", "Linux Volume Manager"},
+			Answer:   1,
+		},
+		{
+			Question: "Which command is used to modify an existing user account?",
+			Options:  []string{"usermod", "moduser", "edituser", "chuser"},
+			Answer:   0,
+		},
+		{
+			Question: "What is the purpose of the cron daemon?",
+			Options:  []string{"System logging", "Process management", "Task scheduling", "Network monitoring"},
+			Answer:   2,
+		},
+		{
+			Question: "Which file would you edit to configure scheduled tasks for the root user?",
+			Options:  []string{"/etc/crontab", "/var/spool/cron/root", "Both A and B", "~/.crontab"},
+			Answer:   2,
+		},
+		{
+			Question: "What does the 'find / -name \"*.log\"' command do?",
+			Options:  []string{"Delete all .log files", "Search for all .log files starting from root", "List logs in /var/log", "Create a .log file"},
+			Answer:   1,
+		},
+		{
+			Question: "Which command displays the last lines of a file and continues to show new lines as they are added?",
+			Options:  []string{"tail", "tail -f", "head", "cat -f"},
+			Answer:   1,
+		},
+		{
+			Question: "What is the correct syntax to redirect both stdout and stderr to a file?",
+			Options:  []string{"command > file 2>&1", "command >> file", "command 2> file", "command &> file only"},
+			Answer:   0,
 		},
 	}
 
@@ -158,5 +208,5 @@ func (a *App) ResetQuiz() {
 
 // Greet returns a greeting for the given name
 func (a *App) Greet(name string) string {
-	return fmt.Sprintf("Hello %s, Welcome to Quiz App!", name)
+	return fmt.Sprintf("Hello %s, Welcome to LFCS Exam Prep!", name)
 }

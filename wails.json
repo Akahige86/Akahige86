@@ -1,20 +1,20 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "quizapp",
-  "outputfilename": "quizapp",
+  "name": "lfcs-quiz",
+  "outputfilename": "lfcs-quiz",
   "frontend:install": "",
   "frontend:build": "",
   "frontend:dev:watcher": "",
   "frontend:dev:serverUrl": "auto",
   "author": {
-    "name": "Quiz App",
-    "email": "quiz@app.com"
+    "name": "LFCS Quiz",
+    "email": "lfcs@exam.prep"
   },
   "info": {
-    "companyName": "QuizApp",
-    "productName": "Quiz Application",
+    "companyName": "LFCS Prep",
+    "productName": "LFCS Exam Preparation",
     "productVersion": "1.0.0",
     "copyright": "Copyright.........",
-    "comments": "A simple quiz application built with Wails"
+    "comments": "LFCS exam preparation quiz application built with Wails"
   }
 }
