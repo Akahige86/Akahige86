@@ -1,0 +1,296 @@
+# Docker Compose Deployment Template
+# This template handles deploying multi-container applications using Docker Compose
+# Supports databases, caching, and other services
+
+.deploy_compose_template:
+  stage: deploy
+  tags:
+    - localhost
+    - shell
+  variables:
+    COMPOSE_PROJECT_NAME: "${CI_PROJECT_NAME}-${CI_ENVIRONMENT_SLUG}"
+    COMPOSE_FILE: "docker-compose.yml"
+    COMPOSE_ENV_FILE: ".env.${CI_ENVIRONMENT_SLUG}"
+    DEPLOY_DIR: "/opt/deployments/${CI_PROJECT_NAME}/${CI_ENVIRONMENT_SLUG}"
+    # Database configuration
+    DB_IMAGE: "postgres:15-alpine"
+    DB_PORT: "5432"
+    DB_NAME: "${CI_PROJECT_NAME}_db"
+    DB_USER: "appuser"
+    # Redis configuration (optional)
+    REDIS_PORT: "6379"
+    # Service health check
+    HEALTH_CHECK_TIMEOUT: "60"
+  before_script:
+    - echo "Preparing Docker Compose deployment..."
+    - echo "Environment: ${CI_ENVIRONMENT_NAME}"
+    - echo "Compose project: ${COMPOSE_PROJECT_NAME}"
+    - mkdir -p ${DEPLOY_DIR}
+    - cd ${DEPLOY_DIR}
+    - |
+      # Check Docker Compose version
+      if docker compose version &> /dev/null; then
+        DOCKER_COMPOSE_CMD="docker compose"
+      elif docker-compose --version &> /dev/null; then
+        DOCKER_COMPOSE_CMD="docker-compose"
+      else
+        echo "Docker Compose not found!"
+        exit 1
+      fi
+      echo "Using: ${DOCKER_COMPOSE_CMD}"
+  script:
+    - |
+      # Copy compose files to deployment directory
+      echo "Copying Docker Compose configuration..."
+      cp ${CI_PROJECT_DIR}/${COMPOSE_FILE} ${DEPLOY_DIR}/
+
+      # Copy environment file if exists
+      if [ -f "${CI_PROJECT_DIR}/${COMPOSE_ENV_FILE}" ]; then
+        cp ${CI_PROJECT_DIR}/${COMPOSE_ENV_FILE} ${DEPLOY_DIR}/.env
+      elif [ -f "${CI_PROJECT_DIR}/.env.example" ]; then
+        cp ${CI_PROJECT_DIR}/.env.example ${DEPLOY_DIR}/.env
+      fi
+    - |
+      # Generate environment variables
+      cat > ${DEPLOY_DIR}/.env.deploy << EOF
+      # Auto-generated deployment variables
+      COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME}
+      CI_COMMIT_SHA=${CI_COMMIT_SHA}
+      CI_COMMIT_SHORT_SHA=${CI_COMMIT_SHORT_SHA}
+      CI_ENVIRONMENT_NAME=${CI_ENVIRONMENT_NAME}
+
+      # Database configuration
+      POSTGRES_DB=${DB_NAME}
+      POSTGRES_USER=${DB_USER}
+      POSTGRES_PASSWORD=${DB_PASSWORD:-changeme}
+      POSTGRES_PORT=${DB_PORT}
+
+      # Application configuration
+      DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD:-changeme}@postgres:${DB_PORT}/${DB_NAME}
+      REDIS_URL=redis://redis:${REDIS_PORT}/0
+
+      # Custom variables
+      ${CUSTOM_ENV_VARS}
+      EOF
+
+      # Merge environment files
+      cat ${DEPLOY_DIR}/.env.deploy >> ${DEPLOY_DIR}/.env 2>/dev/null || mv ${DEPLOY_DIR}/.env.deploy ${DEPLOY_DIR}/.env
+    - |
+      # Pull latest images
+      echo "Pulling latest images..."
+      ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} pull
+    - |
+      # Stop existing containers
+      echo "Stopping existing containers..."
+      ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} down || true
+    - |
+      # Start services
+      echo "Starting services with Docker Compose..."
+      ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} up -d
+    - |
+      # Wait for services to be healthy
+      echo "Waiting for services to be healthy..."
+      timeout=${HEALTH_CHECK_TIMEOUT}
+      elapsed=0
+      while [ $elapsed -lt $timeout ]; do
+        if ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} ps | grep -q "Up"; then
+          echo "Services are starting..."
+          # Check if all services are healthy
+          unhealthy=$(${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} ps --filter "health=unhealthy" -q | wc -l)
+          if [ "$unhealthy" -eq "0" ]; then
+            echo "All services are healthy!"
+            break
+          fi
+        fi
+        sleep 2
+        elapsed=$((elapsed + 2))
+      done
+
+      if [ $elapsed -ge $timeout ]; then
+        echo "Health check timeout reached"
+        ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} logs --tail=50
+        exit 1
+      fi
+    - |
+      # Run database migrations if needed
+      if [ -n "${RUN_MIGRATIONS}" ] && [ "${RUN_MIGRATIONS}" = "true" ]; then
+        echo "Running database migrations..."
+        # Example for different frameworks:
+        # ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} exec -T app npm run migrate
+        # ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} exec -T app python manage.py migrate
+        # ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} exec -T app rails db:migrate
+        echo "Add your migration command here"
+      fi
+    - |
+      # Display service status
+      echo ""
+      echo "========================================="
+      echo "Deployment Status"
+      echo "========================================="
+      ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} ps
+      echo ""
+      echo "Services deployed successfully!"
+  after_script:
+    - |
+      # Save deployment info
+      echo "COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME}" > ${DEPLOY_DIR}/deployment.info
+      echo "DEPLOYED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> ${DEPLOY_DIR}/deployment.info
+      echo "CI_COMMIT_SHA=${CI_COMMIT_SHA}" >> ${DEPLOY_DIR}/deployment.info
+    - |
+      # Show how to access services
+      echo ""
+      echo "========================================="
+      echo "Access Information"
+      echo "========================================="
+      echo "View logs: ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} logs -f"
+      echo "Stop services: ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} down"
+      echo "Restart services: ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} restart"
+      echo ""
+  artifacts:
+    paths:
+      - ${DEPLOY_DIR}/deployment.info
+    expire_in: 1 week
+
+# Stop Docker Compose deployment
+.stop_compose_template:
+  stage: deploy
+  tags:
+    - localhost
+    - shell
+  variables:
+    COMPOSE_PROJECT_NAME: "${CI_PROJECT_NAME}-${CI_ENVIRONMENT_SLUG}"
+    DEPLOY_DIR: "/opt/deployments/${CI_PROJECT_NAME}/${CI_ENVIRONMENT_SLUG}"
+  script:
+    - |
+      if [ -d "${DEPLOY_DIR}" ]; then
+        cd ${DEPLOY_DIR}
+
+        # Determine Docker Compose command
+        if docker compose version &> /dev/null; then
+          DOCKER_COMPOSE_CMD="docker compose"
+        else
+          DOCKER_COMPOSE_CMD="docker-compose"
+        fi
+
+        echo "Stopping Docker Compose project: ${COMPOSE_PROJECT_NAME}"
+        ${DOCKER_COMPOSE_CMD} --project-name ${COMPOSE_PROJECT_NAME} down -v
+        echo "Services stopped and volumes removed"
+      else
+        echo "Deployment directory not found: ${DEPLOY_DIR}"
+      fi
+  when: manual
+  allow_failure: true
+
+# Development environment with Docker Compose
+deploy:compose:dev:
+  extends: .deploy_compose_template
+  variables:
+    DEPLOY_ENV: "development"
+    DB_PORT: "5432"
+    REDIS_PORT: "6379"
+    APP_PORT: "8080"
+    RUN_MIGRATIONS: "true"
+  environment:
+    name: localhost/compose-dev
+    url: http://localhost:8080
+    on_stop: stop:compose:dev
+  only:
+    - develop
+    - /^feature\/.*$/
+  when: manual
+
+# Staging environment with Docker Compose
+deploy:compose:staging:
+  extends: .deploy_compose_template
+  variables:
+    DEPLOY_ENV: "staging"
+    DB_PORT: "5433"
+    REDIS_PORT: "6380"
+    APP_PORT: "8081"
+    RUN_MIGRATIONS: "true"
+  environment:
+    name: localhost/compose-staging
+    url: http://localhost:8081
+    on_stop: stop:compose:staging
+  only:
+    - main
+    - master
+  when: manual
+
+# Production environment with Docker Compose
+deploy:compose:prod:
+  extends: .deploy_compose_template
+  variables:
+    DEPLOY_ENV: "production"
+    DB_PORT: "5434"
+    REDIS_PORT: "6381"
+    APP_PORT: "8082"
+    RUN_MIGRATIONS: "true"
+  environment:
+    name: localhost/compose-production
+    url: http://localhost:8082
+    on_stop: stop:compose:prod
+  only:
+    - tags
+    - main
+    - master
+  when: manual
+
+# Stop jobs for Docker Compose deployments
+stop:compose:dev:
+  extends: .stop_compose_template
+  variables:
+    COMPOSE_PROJECT_NAME: "${CI_PROJECT_NAME}-compose-dev"
+  environment:
+    name: localhost/compose-dev
+    action: stop
+
+stop:compose:staging:
+  extends: .stop_compose_template
+  variables:
+    COMPOSE_PROJECT_NAME: "${CI_PROJECT_NAME}-compose-staging"
+  environment:
+    name: localhost/compose-staging
+    action: stop
+
+stop:compose:prod:
+  extends: .stop_compose_template
+  variables:
+    COMPOSE_PROJECT_NAME: "${CI_PROJECT_NAME}-compose-prod"
+  environment:
+    name: localhost/compose-production
+    action: stop
+
+# Database backup job
+backup:database:
+  stage: deploy
+  tags:
+    - localhost
+    - shell
+  variables:
+    BACKUP_DIR: "/opt/deployments/backups/${CI_PROJECT_NAME}"
+  script:
+    - |
+      mkdir -p ${BACKUP_DIR}
+      timestamp=$(date +%Y%m%d-%H%M%S)
+
+      # Backup all environment databases
+      for env in dev staging prod; do
+        compose_project="${CI_PROJECT_NAME}-compose-${env}"
+        backup_file="${BACKUP_DIR}/db-${env}-${timestamp}.sql"
+
+        echo "Backing up ${env} database..."
+        if docker ps --filter "name=${compose_project}" | grep -q postgres; then
+          docker exec ${compose_project}-postgres-1 pg_dumpall -U appuser > ${backup_file}
+          gzip ${backup_file}
+          echo "Backup saved: ${backup_file}.gz"
+        else
+          echo "No postgres container found for ${env}"
+        fi
+      done
+
+      # Clean old backups (keep last 10)
+      cd ${BACKUP_DIR}
+      ls -t *.gz | tail -n +11 | xargs rm -f 2>/dev/null || true
+  when: manual
+  allow_failure: true

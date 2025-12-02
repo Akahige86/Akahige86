@@ -13,10 +13,18 @@ test-results/
 coverage/
 *.log
 
-# Environment files
+# Environment files (keep .env.* examples)
 .env
 .env.local
 .env.*.local
+.env.dev
+.env.staging
+.env.prod
+# But keep these examples in git:
+!.env.example
+!.env.compose-dev
+!.env.compose-staging
+!.env.compose-prod
 
 # Docker
 .dockerignore

@@ -12,6 +12,8 @@ This project includes a comprehensive, modular GitLab CI/CD pipeline designed to
 - 🔧 **Compartmentalized**: Separate templates for build, test, and deploy stages
 - 🏠 **Localhost Deployment**: Deploy directly to your local machine using GitLab Runner
 - 🐳 **Docker Support**: Build and deploy Docker containers automatically
+- 🗄️ **Docker Compose Support**: Deploy multi-container apps with databases (PostgreSQL, MySQL, MongoDB)
+- 💾 **Database Management**: Automated initialization, migrations, and backups
 - 🔄 **Multi-Environment**: Support for dev, staging, and production environments
 - 📊 **Test Integration**: Built-in unit, integration, and security testing
 - 🚀 **Easy Setup**: Automated setup script for GitLab Runner installation
@@ -52,24 +54,55 @@ The pipeline will start automatically. Go to your GitLab project:
 │   ├── ci-templates/
 │   │   ├── build.yml                   # Build stage templates
 │   │   ├── test.yml                    # Test stage templates
-│   │   └── deploy.yml                  # Deploy stage templates
+│   │   ├── deploy.yml                  # Single container deploy
+│   │   └── deploy-compose.yml          # Multi-container deploy
 │   ├── pipeline-config.example.yml     # Configuration examples
 │   ├── runner-config.example.toml      # Runner configuration
 │   └── setup-runner.sh                 # Automated setup script
+├── docker-compose.yml                  # PostgreSQL + Redis + App
+├── docker-compose.mysql.yml            # MySQL alternative
+├── docker-compose.mongo.yml            # MongoDB alternative
+├── init-db/                            # Database initialization scripts
+│   ├── 01-init.sql                     # PostgreSQL schema
+│   ├── 02-seed-data.sql                # Seed data
+│   ├── mysql-init.sql                  # MySQL init
+│   └── mongo-init.js                   # MongoDB init
+├── .env.example                        # Environment template
+├── .env.compose-dev                    # Dev environment config
+├── .env.compose-staging                # Staging config
+├── .env.compose-prod                   # Production config
 ├── Dockerfile                          # Application Dockerfile
-├── PIPELINE.md                         # Detailed documentation
+├── PIPELINE.md                         # Pipeline documentation
+├── DOCKER-COMPOSE.md                   # Docker Compose guide
 └── README.md                           # This file
 ```
 
-## Deployment Environments
+## Deployment Strategies
 
-The pipeline supports three environments, each on a different port:
+The pipeline supports two deployment strategies:
 
-| Environment | Port | URL | Branch Trigger |
-|------------|------|-----|----------------|
-| Development | 8080 | http://localhost:8080 | develop, feature/* |
-| Staging | 8081 | http://localhost:8081 | main, master |
-| Production | 8082 | http://localhost:8082 | tags, main, master |
+### 1. Single Container Deployment (`DEPLOY_STRATEGY=docker`)
+Deploy standalone Docker containers for simple applications.
+
+| Environment | Port | URL |
+|------------|------|-----|
+| Development | 8080 | http://localhost:8080 |
+| Staging | 8081 | http://localhost:8081 |
+| Production | 8082 | http://localhost:8082 |
+
+### 2. Docker Compose Deployment (`DEPLOY_STRATEGY=compose`)
+Deploy multi-container stacks with databases and services.
+
+| Environment | App Port | DB Port | Redis Port |
+|------------|----------|---------|------------|
+| Development | 8080 | 5432 | 6379 |
+| Staging | 8081 | 5433 | 6380 |
+| Production | 8082 | 5434 | 6381 |
+
+**Supported Databases:**
+- PostgreSQL 15 (default)
+- MySQL 8.0
+- MongoDB 7
 
 ## Pipeline Stages
 
@@ -87,6 +120,13 @@ The pipeline supports three environments, each on a different port:
   - Customization guide
   - Troubleshooting
 
+- **[DOCKER-COMPOSE.md](DOCKER-COMPOSE.md)** - Docker Compose deployment guide
+  - Multi-container deployments
+  - Database setup and management
+  - Migration handling
+  - Backup and restore
+  - Service customization
+
 ## Prerequisites
 
 - **Docker**: For building and running containers
@@ -101,10 +141,20 @@ The pipeline supports three environments, each on a different port:
 Key variables that can be set in GitLab (Settings → CI/CD → Variables):
 
 ```yaml
+# Deployment strategy
+DEPLOY_STRATEGY: "docker"      # Options: docker, compose
+
+# Docker configuration
 DOCKER_IMAGE_NAME: "my-app"
-DEPLOY_STRATEGY: "docker"
+
+# Feature flags
 ENABLE_TESTS: "true"
 AUTO_DEPLOY: "false"
+
+# Database credentials (for Docker Compose)
+DB_PASSWORD: "your_secure_password"
+POSTGRES_PASSWORD: "your_secure_password"
+REDIS_PASSWORD: "your_redis_password"
 ```
 
 See `.gitlab/pipeline-config.example.yml` for all available options.
@@ -117,32 +167,74 @@ The pipeline requires a runner with these tags:
 
 ## Usage Examples
 
-### Build and Deploy to Development
+### Single Container Deployment
 
-1. Push to `develop` branch
-2. Pipeline automatically builds
-3. Manually click deploy:dev job
-4. Access at http://localhost:8080
+1. Set deployment strategy (optional, default is `docker`):
+   ```yaml
+   # .gitlab-ci.yml
+   variables:
+     DEPLOY_STRATEGY: "docker"
+   ```
 
-### Deploy to Production
+2. Push to `develop` branch
+3. Pipeline automatically builds
+4. Manually click `deploy:dev` job
+5. Access at http://localhost:8080
 
-1. Create a git tag: `git tag v1.0.0`
-2. Push tag: `git push origin v1.0.0`
-3. Pipeline builds automatically
-4. Manually click deploy:prod job
-5. Access at http://localhost:8082
+### Docker Compose Deployment (with Database)
 
-### View Deployed Container
+1. Set deployment strategy:
+   ```yaml
+   # .gitlab-ci.yml or GitLab CI/CD Variables
+   variables:
+     DEPLOY_STRATEGY: "compose"
+     DB_PASSWORD: "your_secure_password"
+   ```
 
+2. Push to `develop` branch
+3. Pipeline automatically builds
+4. Manually click `deploy:compose:dev` job
+5. Access:
+   - App: http://localhost:8080
+   - PgAdmin: http://localhost:5050
+
+### Managing Deployments
+
+**View running containers:**
 ```bash
-# List running containers
-docker ps
+# Single container
+docker ps | grep Akahige86
 
-# View logs
-docker logs Akahige86-dev
+# Docker Compose
+docker-compose --project-name Akahige86-compose-dev ps
+```
 
-# Stop deployment
-docker stop Akahige86-dev
+**View logs:**
+```bash
+# Single container
+docker logs -f Akahige86-dev
+
+# Docker Compose services
+docker-compose --project-name Akahige86-compose-dev logs -f
+docker-compose --project-name Akahige86-compose-dev logs -f app
+docker-compose --project-name Akahige86-compose-dev logs -f postgres
+```
+
+**Access database:**
+```bash
+# PostgreSQL
+docker exec -it Akahige86-compose-dev-postgres-1 psql -U appuser -d myapp_dev
+
+# Via PgAdmin
+# Open http://localhost:5050 and login
+```
+
+**Backup database:**
+```bash
+# Via pipeline: Click "backup:database" job in GitLab
+
+# Manual backup
+docker exec Akahige86-compose-dev-postgres-1 pg_dump -U appuser myapp_dev > backup.sql
 ```
 
 ## Customization

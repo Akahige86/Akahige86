@@ -9,6 +9,7 @@ include:
   - local: '.gitlab/ci-templates/build.yml'
   - local: '.gitlab/ci-templates/test.yml'
   - local: '.gitlab/ci-templates/deploy.yml'
+  - local: '.gitlab/ci-templates/deploy-compose.yml'
 
 # Pipeline stages
 stages:
@@ -27,12 +28,15 @@ variables:
   PROJECT_NAME: ${CI_PROJECT_NAME}
 
   # Deployment configuration
-  DEPLOY_STRATEGY: "docker"  # Options: docker, files
+  DEPLOY_STRATEGY: "docker"  # Options: docker, compose, files
 
   # Feature flags
   ENABLE_TESTS: "true"
   ENABLE_SECURITY_SCAN: "false"
   AUTO_DEPLOY: "false"
+
+  # Database configuration (for Docker Compose deployments)
+  DB_PASSWORD: "changeme"  # Override in GitLab CI/CD settings
 
 # Default settings for all jobs
 default:
@@ -199,6 +203,140 @@ stop:prod:
   environment:
     name: localhost/production
     action: stop
+
+# ============================================
+# Docker Compose Deployment Jobs
+# ============================================
+# These jobs deploy multi-container applications with databases
+
+# Deploy with Docker Compose to development
+deploy:compose:dev:
+  extends: .deploy_compose_template
+  variables:
+    DEPLOY_ENV: "development"
+    DB_PORT: "5432"
+    REDIS_PORT: "6379"
+    APP_PORT: "8080"
+    RUN_MIGRATIONS: "true"
+  environment:
+    name: localhost/compose-dev
+    url: http://localhost:8080
+    on_stop: stop:compose:dev
+  rules:
+    - if: '$DEPLOY_STRATEGY == "compose" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH =~ /^feature\/.*$/)'
+      when: manual
+  needs:
+    - job: build:docker
+      artifacts: true
+
+# Deploy with Docker Compose to staging
+deploy:compose:staging:
+  extends: .deploy_compose_template
+  variables:
+    DEPLOY_ENV: "staging"
+    DB_PORT: "5433"
+    REDIS_PORT: "6380"
+    APP_PORT: "8081"
+    RUN_MIGRATIONS: "true"
+  environment:
+    name: localhost/compose-staging
+    url: http://localhost:8081
+    on_stop: stop:compose:staging
+  rules:
+    - if: '$DEPLOY_STRATEGY == "compose" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "master")'
+      when: manual
+  needs:
+    - job: build:docker
+      artifacts: true
+    - job: test:unit
+      optional: true
+    - job: test:integration
+      optional: true
+
+# Deploy with Docker Compose to production
+deploy:compose:prod:
+  extends: .deploy_compose_template
+  variables:
+    DEPLOY_ENV: "production"
+    DB_PORT: "5434"
+    REDIS_PORT: "6381"
+    APP_PORT: "8082"
+    RUN_MIGRATIONS: "true"
+  environment:
+    name: localhost/compose-production
+    url: http://localhost:8082
+    on_stop: stop:compose:prod
+  rules:
+    - if: '$DEPLOY_STRATEGY == "compose" && $CI_COMMIT_TAG'
+      when: manual
+    - if: '$DEPLOY_STRATEGY == "compose" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "master")'
+      when: manual
+  needs:
+    - job: build:docker
+      artifacts: true
+    - job: test:unit
+      optional: true
+    - job: test:integration
+      optional: true
+
+# Stop Docker Compose deployments
+stop:compose:dev:
+  extends: .stop_compose_template
+  variables:
+    COMPOSE_PROJECT_NAME: "${CI_PROJECT_NAME}-compose-dev"
+  environment:
+    name: localhost/compose-dev
+    action: stop
+
+stop:compose:staging:
+  extends: .stop_compose_template
+  variables:
+    COMPOSE_PROJECT_NAME: "${CI_PROJECT_NAME}-compose-staging"
+  environment:
+    name: localhost/compose-staging
+    action: stop
+
+stop:compose:prod:
+  extends: .stop_compose_template
+  variables:
+    COMPOSE_PROJECT_NAME: "${CI_PROJECT_NAME}-compose-prod"
+  environment:
+    name: localhost/compose-production
+    action: stop
+
+# Backup databases
+backup:database:
+  stage: deploy
+  tags:
+    - localhost
+    - shell
+  variables:
+    BACKUP_DIR: "/opt/deployments/backups/${CI_PROJECT_NAME}"
+  script:
+    - |
+      mkdir -p ${BACKUP_DIR}
+      timestamp=$(date +%Y%m%d-%H%M%S)
+
+      # Backup all environment databases
+      for env in dev staging prod; do
+        compose_project="${CI_PROJECT_NAME}-compose-${env}"
+        backup_file="${BACKUP_DIR}/db-${env}-${timestamp}.sql"
+
+        echo "Backing up ${env} database..."
+        if docker ps --filter "name=${compose_project}" | grep -q postgres; then
+          docker exec ${compose_project}-postgres-1 pg_dumpall -U appuser > ${backup_file}
+          gzip ${backup_file}
+          echo "Backup saved: ${backup_file}.gz"
+        else
+          echo "No postgres container found for ${env}"
+        fi
+      done
+
+      # Clean old backups (keep last 10)
+      cd ${BACKUP_DIR}
+      ls -t *.gz 2>/dev/null | tail -n +11 | xargs rm -f 2>/dev/null || true
+  when: manual
+  allow_failure: true
 
 # ============================================
 # Cleanup Stage Jobs
