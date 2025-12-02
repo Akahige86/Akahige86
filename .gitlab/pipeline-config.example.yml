@@ -1,0 +1,104 @@
+# GitLab CI/CD Pipeline Configuration Variables
+# Copy this file and set these variables in GitLab UI:
+# Settings > CI/CD > Variables
+#
+# Or create a .gitlab/pipeline-config.yml (do not commit secrets!)
+
+# ============================================
+# Docker Configuration
+# ============================================
+DOCKER_DRIVER: overlay2
+DOCKER_TLS_CERTDIR: ""
+DOCKER_IMAGE_NAME: my-application
+DOCKER_REGISTRY: ""  # Leave empty for local builds
+DOCKER_REGISTRY_USER: ""
+DOCKER_REGISTRY_PASSWORD: ""  # Set as protected/masked in GitLab UI
+
+# ============================================
+# Build Configuration
+# ============================================
+BUILD_CONTEXT: "."
+DOCKERFILE_PATH: "./Dockerfile"
+BUILD_ARGS: ""  # Space-separated: "ARG1=value1 ARG2=value2"
+
+# ============================================
+# Test Configuration
+# ============================================
+ENABLE_TESTS: "true"
+ENABLE_SECURITY_SCAN: "false"
+TEST_RESULTS_DIR: "test-results"
+COVERAGE_DIR: "coverage"
+COVERAGE_THRESHOLD: "80"
+
+# ============================================
+# Deployment Configuration
+# ============================================
+DEPLOY_STRATEGY: "docker"  # Options: docker, files
+AUTO_DEPLOY: "false"  # Set to "true" to auto-deploy on commit
+
+# Deployment directories
+DEPLOY_DIR: "/opt/deployments/${CI_PROJECT_NAME}"
+BACKUP_DIR: "/opt/deployments/backups/${CI_PROJECT_NAME}"
+
+# ============================================
+# Environment-Specific Configuration
+# ============================================
+
+# Development Environment
+DEV_CONTAINER_NAME: "${CI_PROJECT_NAME}-dev"
+DEV_HOST_PORT: "8080"
+DEV_CONTAINER_PORT: "8080"
+DEV_HEALTHCHECK_URL: "http://localhost:8080"
+
+# Staging Environment
+STAGING_CONTAINER_NAME: "${CI_PROJECT_NAME}-staging"
+STAGING_HOST_PORT: "8081"
+STAGING_CONTAINER_PORT: "8080"
+STAGING_HEALTHCHECK_URL: "http://localhost:8081"
+
+# Production Environment
+PROD_CONTAINER_NAME: "${CI_PROJECT_NAME}-prod"
+PROD_HOST_PORT: "8082"
+PROD_CONTAINER_PORT: "8080"
+PROD_HEALTHCHECK_URL: "http://localhost:8082"
+
+# ============================================
+# Docker Extra Arguments
+# ============================================
+# Add custom Docker run arguments (volumes, environment, etc.)
+DOCKER_EXTRA_ARGS: ""
+# Examples:
+# DOCKER_EXTRA_ARGS: "-v /host/data:/container/data -e NODE_ENV=production"
+# DOCKER_EXTRA_ARGS: "--network=host -e DATABASE_URL=postgres://localhost/mydb"
+
+# ============================================
+# Health Check Configuration
+# ============================================
+MAX_HEALTH_RETRIES: "30"
+HEALTH_CHECK_INTERVAL: "2"  # seconds
+
+# ============================================
+# Notification Configuration (Optional)
+# ============================================
+SLACK_WEBHOOK_URL: ""  # For deployment notifications
+EMAIL_NOTIFY: ""  # Comma-separated email addresses
+
+# ============================================
+# Security Configuration
+# ============================================
+TRIVY_SEVERITY: "CRITICAL,HIGH"
+TRIVY_IGNORE_UNFIXED: "true"
+
+# ============================================
+# Cleanup Configuration
+# ============================================
+CLEANUP_ENABLED: "true"
+CLEANUP_IMAGE_AGE: "72h"  # Remove images older than this
+CLEANUP_CONTAINER_AGE: "72h"
+
+# ============================================
+# Advanced Configuration
+# ============================================
+PARALLEL_BUILDS: "false"
+BUILD_CACHE_ENABLED: "true"
+DOCKER_BUILD_CACHE_FROM: ""  # Image to use for cache

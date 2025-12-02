@@ -1,0 +1,176 @@
+# Deploy Stage Template
+# This template handles deployment to localhost using locally installed GitLab Runner
+# Supports Docker-based and script-based deployments
+
+.deploy_template:
+  stage: deploy
+  tags:
+    - localhost
+    - shell
+  variables:
+    DEPLOY_DIR: "/opt/deployments/${CI_PROJECT_NAME}"
+    CONTAINER_NAME: "${CI_PROJECT_NAME}-${CI_ENVIRONMENT_SLUG}"
+    CONTAINER_PORT: "8080"
+    HOST_PORT: "8080"
+    HEALTHCHECK_URL: "http://localhost:${HOST_PORT}"
+    MAX_HEALTH_RETRIES: "30"
+  before_script:
+    - echo "Preparing deployment to localhost..."
+    - echo "Environment: ${CI_ENVIRONMENT_NAME}"
+    - echo "Target directory: ${DEPLOY_DIR}"
+    - mkdir -p ${DEPLOY_DIR}
+  script:
+    - echo "Deploying ${CI_PROJECT_NAME}..."
+    - |
+      # Stop and remove existing container if it exists
+      if docker ps -a --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+        echo "Stopping existing container: ${CONTAINER_NAME}"
+        docker stop ${CONTAINER_NAME} || true
+        docker rm ${CONTAINER_NAME} || true
+      fi
+    - |
+      # Deploy new container
+      if [ -n "${DOCKER_IMAGE}" ]; then
+        echo "Deploying Docker container: ${DOCKER_IMAGE}"
+        docker run -d \
+          --name ${CONTAINER_NAME} \
+          --restart unless-stopped \
+          -p ${HOST_PORT}:${CONTAINER_PORT} \
+          ${DOCKER_EXTRA_ARGS} \
+          ${DOCKER_IMAGE}
+        echo "Container ${CONTAINER_NAME} started"
+      else
+        echo "No Docker image specified, using image from build stage"
+        docker run -d \
+          --name ${CONTAINER_NAME} \
+          --restart unless-stopped \
+          -p ${HOST_PORT}:${CONTAINER_PORT} \
+          ${DOCKER_EXTRA_ARGS} \
+          ${CI_PROJECT_NAME}:${CI_COMMIT_SHORT_SHA}
+      fi
+    - |
+      # Health check
+      echo "Performing health check..."
+      for i in $(seq 1 ${MAX_HEALTH_RETRIES}); do
+        if docker ps --filter "name=${CONTAINER_NAME}" --filter "status=running" | grep -q ${CONTAINER_NAME}; then
+          echo "Container is running (attempt $i/${MAX_HEALTH_RETRIES})"
+          echo "Deployment successful!"
+          exit 0
+        fi
+        echo "Waiting for container to start (attempt $i/${MAX_HEALTH_RETRIES})..."
+        sleep 2
+      done
+      echo "Container failed to start properly"
+      docker logs ${CONTAINER_NAME}
+      exit 1
+  after_script:
+    - echo "Deployment information:"
+    - echo "Container: ${CONTAINER_NAME}"
+    - docker ps --filter "name=${CONTAINER_NAME}"
+    - echo "Logs available via: docker logs ${CONTAINER_NAME}"
+  environment:
+    name: localhost
+    url: http://localhost:${HOST_PORT}
+    on_stop: stop_deployment
+
+# Stop deployment job
+.stop_deployment_template:
+  stage: deploy
+  tags:
+    - localhost
+    - shell
+  script:
+    - echo "Stopping deployment: ${CONTAINER_NAME}"
+    - docker stop ${CONTAINER_NAME} || true
+    - docker rm ${CONTAINER_NAME} || true
+    - echo "Deployment stopped"
+  when: manual
+  environment:
+    name: localhost
+    action: stop
+
+# Development environment deployment
+deploy:dev:
+  extends: .deploy_template
+  variables:
+    DEPLOY_ENV: "development"
+    HOST_PORT: "8080"
+  environment:
+    name: localhost/dev
+    url: http://localhost:8080
+  only:
+    - develop
+    - /^feature\/.*$/
+  when: manual
+
+# Staging environment deployment
+deploy:staging:
+  extends: .deploy_template
+  variables:
+    DEPLOY_ENV: "staging"
+    HOST_PORT: "8081"
+    CONTAINER_NAME: "${CI_PROJECT_NAME}-staging"
+  environment:
+    name: localhost/staging
+    url: http://localhost:8081
+  only:
+    - main
+    - master
+    - staging
+  when: manual
+
+# Production-like environment deployment
+deploy:prod:
+  extends: .deploy_template
+  variables:
+    DEPLOY_ENV: "production"
+    HOST_PORT: "8082"
+    CONTAINER_NAME: "${CI_PROJECT_NAME}-prod"
+  environment:
+    name: localhost/production
+    url: http://localhost:8082
+  only:
+    - tags
+    - main
+    - master
+  when: manual
+
+# Stop development deployment
+stop:dev:
+  extends: .stop_deployment_template
+  variables:
+    CONTAINER_NAME: "${CI_PROJECT_NAME}-dev"
+  environment:
+    name: localhost/dev
+    action: stop
+
+# Alternative: File-based deployment (non-Docker)
+.deploy_files_template:
+  stage: deploy
+  tags:
+    - localhost
+    - shell
+  variables:
+    DEPLOY_DIR: "/opt/deployments/${CI_PROJECT_NAME}"
+    BACKUP_DIR: "/opt/deployments/backups/${CI_PROJECT_NAME}"
+  script:
+    - echo "Deploying files to ${DEPLOY_DIR}"
+    - |
+      # Create backup of existing deployment
+      if [ -d "${DEPLOY_DIR}" ]; then
+        echo "Creating backup..."
+        mkdir -p ${BACKUP_DIR}
+        tar -czf ${BACKUP_DIR}/backup-$(date +%Y%m%d-%H%M%S).tar.gz -C ${DEPLOY_DIR} .
+      fi
+    - |
+      # Deploy new files
+      mkdir -p ${DEPLOY_DIR}
+      echo "Copying files to ${DEPLOY_DIR}"
+      # Add your file copy commands here
+      # cp -r dist/* ${DEPLOY_DIR}/
+      # rsync -av --delete build/ ${DEPLOY_DIR}/
+    - echo "Files deployed successfully"
+  artifacts:
+    paths:
+      - ${DEPLOY_DIR}
+    expire_in: 1 week

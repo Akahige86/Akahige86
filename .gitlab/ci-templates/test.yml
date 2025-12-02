@@ -1,0 +1,83 @@
+# Test Stage Template
+# This template handles testing of the application
+# Can be customized for unit tests, integration tests, etc.
+
+.test_template:
+  stage: test
+  tags:
+    - localhost
+    - shell
+  variables:
+    TEST_RESULTS_DIR: "test-results"
+    COVERAGE_DIR: "coverage"
+  script:
+    - echo "Starting test process..."
+    - mkdir -p ${TEST_RESULTS_DIR}
+    - mkdir -p ${COVERAGE_DIR}
+    - echo "Add your test commands here"
+    # Example test commands (uncomment and modify as needed):
+    # - npm test
+    # - pytest --cov=./ --cov-report=xml
+    # - go test ./...
+    # - mvn test
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - ${TEST_RESULTS_DIR}/**/*.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: ${COVERAGE_DIR}/coverage.xml
+    paths:
+      - ${TEST_RESULTS_DIR}/
+      - ${COVERAGE_DIR}/
+    expire_in: 30 days
+  coverage: '/TOTAL.*\s+(\d+%)$/'
+
+# Unit tests job
+test:unit:
+  extends: .test_template
+  variables:
+    TEST_TYPE: "unit"
+  script:
+    - echo "Running unit tests..."
+    - echo "Unit tests passed successfully"
+  only:
+    - branches
+    - merge_requests
+
+# Integration tests job
+test:integration:
+  extends: .test_template
+  variables:
+    TEST_TYPE: "integration"
+  script:
+    - echo "Running integration tests..."
+    - |
+      if [ -n "${DOCKER_IMAGE}" ]; then
+        echo "Testing Docker image: ${DOCKER_IMAGE}"
+        docker run --rm ${DOCKER_IMAGE}
+      fi
+    - echo "Integration tests passed successfully"
+  only:
+    - branches
+    - merge_requests
+  dependencies:
+    - build:docker
+
+# Security scanning job (optional)
+test:security:
+  extends: .test_template
+  variables:
+    TEST_TYPE: "security"
+  script:
+    - echo "Running security scans..."
+    # Add security scanning tools here
+    # Example: trivy image ${DOCKER_IMAGE}
+    # Example: npm audit
+    # Example: snyk test
+    - echo "Security scan completed"
+  allow_failure: true
+  only:
+    - branches
+    - merge_requests

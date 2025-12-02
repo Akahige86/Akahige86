@@ -1,0 +1,49 @@
+# Build Stage Template
+# This template handles building Docker images or application artifacts
+# Can be included and customized in the main pipeline
+
+.build_template:
+  stage: build
+  tags:
+    - localhost
+    - shell
+  variables:
+    DOCKER_IMAGE_NAME: ${CI_PROJECT_NAME}
+    DOCKER_IMAGE_TAG: ${CI_COMMIT_SHORT_SHA}
+    BUILD_CONTEXT: "."
+    DOCKERFILE_PATH: "./Dockerfile"
+  script:
+    - echo "Starting build process..."
+    - echo "Project: ${CI_PROJECT_NAME}"
+    - echo "Branch: ${CI_COMMIT_BRANCH}"
+    - echo "Commit: ${CI_COMMIT_SHORT_SHA}"
+    - |
+      if [ -f "${DOCKERFILE_PATH}" ]; then
+        echo "Building Docker image: ${DOCKER_IMAGE_NAME}:${DOCKER_IMAGE_TAG}"
+        docker build -t ${DOCKER_IMAGE_NAME}:${DOCKER_IMAGE_TAG} -f ${DOCKERFILE_PATH} ${BUILD_CONTEXT}
+        docker tag ${DOCKER_IMAGE_NAME}:${DOCKER_IMAGE_TAG} ${DOCKER_IMAGE_NAME}:latest
+        echo "Docker image built successfully"
+      else
+        echo "No Dockerfile found at ${DOCKERFILE_PATH}"
+        echo "Skipping Docker build or add custom build commands here"
+      fi
+  artifacts:
+    reports:
+      dotenv: build.env
+    paths:
+      - build/
+      - dist/
+    expire_in: 1 day
+  after_script:
+    - echo "DOCKER_IMAGE=${DOCKER_IMAGE_NAME}:${DOCKER_IMAGE_TAG}" > build.env
+    - echo "BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> build.env
+
+# Concrete job that uses the template
+build:docker:
+  extends: .build_template
+  only:
+    - branches
+    - tags
+  before_script:
+    - echo "Preparing Docker build environment..."
+    - docker --version || (echo "Docker not installed" && exit 1)

@@ -1,0 +1,38 @@
+# GitLab Pipeline Configuration
+# Do not commit actual configuration with secrets
+.gitlab/pipeline-config.yml
+
+# Build artifacts
+build/
+dist/
+*.tar.gz
+*.zip
+
+# Test results
+test-results/
+coverage/
+*.log
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Docker
+.dockerignore
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Temporary files
+tmp/
+temp/
+*.tmp
