@@ -1,0 +1,9 @@
+# Example terraform.tfvars file
+# Copy this file to terraform.tfvars and update with your values
+# terraform.tfvars is ignored by git to prevent committing sensitive data
+
+environment = "dev"
+location    = "eastus"
+
+# Note: Most configuration is in data.tf using the data-as-code approach
+# Add additional variable overrides here as needed
