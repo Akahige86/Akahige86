@@ -1,0 +1,50 @@
+# Pure Data-as-Code Implementation
+# This file would replace data.tf to load from external YAML/JSON
+
+locals {
+  # Load infrastructure configuration from YAML file
+  raw_config = yamldecode(file("${path.module}/infrastructure.yaml"))
+
+  # Transform into the format expected by modules
+  resource_groups = {
+    for rg in lookup(local.raw_config.resources, "resource_groups", []) :
+    rg.name => {
+      name     = rg.name
+      location = rg.location
+      tags     = lookup(rg, "tags", {})
+    }
+  }
+
+  vnets = {
+    for vnet in lookup(local.raw_config.resources, "vnets", []) :
+    vnet.name => {
+      name                = vnet.name
+      location            = vnet.location
+      resource_group_name = vnet.resource_group
+      address_space       = vnet.address_space
+      subnets = {
+        for subnet in lookup(vnet, "subnets", []) :
+        subnet.name => {
+          name             = subnet.name
+          address_prefixes = [subnet.address_prefix]
+        }
+      }
+      tags = lookup(vnet, "tags", {})
+    }
+  }
+
+  vms = {
+    for vm in lookup(local.raw_config.resources, "vms", []) :
+    vm.name => {
+      name                = vm.name
+      location            = vm.location
+      resource_group_name = vm.resource_group
+      subnet_key          = vm.subnet
+      vm_size             = vm.size
+      os_type             = vm.os_type
+      # ... more transformations
+    }
+  }
+}
+
+# The main.tf would remain the same, using these locals
