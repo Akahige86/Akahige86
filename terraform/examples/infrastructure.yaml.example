@@ -1,0 +1,28 @@
+# True Data-as-Code Example
+# This would make the infrastructure completely data-driven
+
+# infrastructure.yaml or infrastructure.json
+resources:
+  resource_groups:
+    - name: rg-example-dev
+      location: eastus
+      tags:
+        Environment: dev
+
+  vnets:
+    - name: vnet-example-dev
+      location: eastus
+      resource_group: rg-example-dev
+      address_space:
+        - 10.0.0.0/16
+      subnets:
+        - name: snet-vm
+          address_prefix: 10.0.1.0/24
+
+  vms:
+    - name: vm-web-01
+      location: eastus
+      resource_group: rg-example-dev
+      subnet: snet-vm
+      size: Standard_B2s
+      os_type: Linux
