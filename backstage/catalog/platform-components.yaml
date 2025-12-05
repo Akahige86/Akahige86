@@ -1,0 +1,178 @@
+# Platform Component Catalog
+# Design Pattern: Service Catalog
+
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: agri-mlops-platform
+  description: Agricultural MLOps Platform
+  tags:
+    - mlops
+    - platform-engineering
+    - agriculture
+  links:
+    - url: https://github.com/YOUR_ORG/Akahige86
+      title: GitHub Repository
+      icon: github
+    - url: https://grafana.example.com
+      title: Grafana Dashboards
+      icon: dashboard
+spec:
+  owner: platform-team
+  domain: ml-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: model-server
+  description: ML Model Serving API
+  tags:
+    - python
+    - fastapi
+    - ml-serving
+  annotations:
+    github.com/project-slug: YOUR_ORG/Akahige86
+    backstage.io/kubernetes-id: model-server
+    backstage.io/techdocs-ref: dir:.
+  links:
+    - url: https://model-server.example.com
+      title: Model Server API
+      icon: api
+    - url: https://grafana.example.com/d/model-dashboard
+      title: Metrics Dashboard
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: production
+  owner: ml-team
+  system: agri-mlops-platform
+  dependsOn:
+    - resource:mlflow
+    - resource:azure-ml-workspace
+  providesApis:
+    - prediction-api
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: prediction-api
+  description: Crop Yield Prediction API
+  tags:
+    - rest
+    - ml
+spec:
+  type: openapi
+  lifecycle: production
+  owner: ml-team
+  system: agri-mlops-platform
+  definition: |
+    openapi: 3.0.0
+    info:
+      title: Crop Yield Prediction API
+      version: 1.0.0
+    paths:
+      /predict:
+        post:
+          summary: Make crop yield prediction
+          requestBody:
+            required: true
+            content:
+              application/json:
+                schema:
+                  type: object
+                  required:
+                    - temp_min
+                    - temp_max
+                    - rainfall
+                  properties:
+                    temp_min:
+                      type: number
+                    temp_max:
+                      type: number
+                    rainfall:
+                      type: number
+          responses:
+            '200':
+              description: Successful prediction
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      prediction:
+                        type: number
+                      model_version:
+                        type: string
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: mlflow
+  description: MLflow Tracking Server
+  tags:
+    - mlops
+    - experiment-tracking
+spec:
+  type: service
+  owner: platform-team
+  system: agri-mlops-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: azure-ml-workspace
+  description: Azure Machine Learning Workspace
+  tags:
+    - azure
+    - mlops
+  annotations:
+    azure.com/resource-id: /subscriptions/${SUBSCRIPTION_ID}/resourceGroups/rg-agri-mlops-dev/providers/Microsoft.MachineLearningServices/workspaces/mlw-agri-mlops-dev
+spec:
+  type: azure-resource
+  owner: platform-team
+  system: agri-mlops-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: data-ingestion
+  description: Agricultural Data Ingestion Pipeline
+  tags:
+    - python
+    - data-engineering
+spec:
+  type: service
+  lifecycle: production
+  owner: data-team
+  system: agri-mlops-platform
+  dependsOn:
+    - resource:azure-storage
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: azure-storage
+  description: Azure Data Lake Storage
+  tags:
+    - azure
+    - storage
+    - datalake
+spec:
+  type: azure-resource
+  owner: platform-team
+  system: agri-mlops-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Domain
+metadata:
+  name: ml-platform
+  description: Machine Learning Platform Domain
+spec:
+  owner: platform-team

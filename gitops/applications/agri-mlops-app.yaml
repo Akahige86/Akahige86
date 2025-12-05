@@ -1,0 +1,52 @@
+# ArgoCD Application Manifest
+# Design Pattern: GitOps - Declarative infrastructure and application management
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: agri-mlops
+  namespace: argocd
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/YOUR_USERNAME/Akahige86.git
+    targetRevision: main
+    path: k8s/overlays/dev
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agri-mlops
+
+  syncPolicy:
+    automated:
+      prune: true        # Remove resources that are no longer defined
+      selfHeal: true     # Sync when cluster state deviates from Git
+      allowEmpty: false
+
+    syncOptions:
+    - CreateNamespace=true
+    - PruneLast=true
+
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+
+  # Health assessment for custom resources
+  ignoreDifferences:
+  - group: apps
+    kind: Deployment
+    jsonPointers:
+    - /spec/replicas  # Ignore replicas if using HPA
+
+  # Notifications on sync status
+  info:
+  - name: Description
+    value: Agricultural MLOps Platform - Dev Environment
+  - name: Owner
+    value: Platform Engineering Team

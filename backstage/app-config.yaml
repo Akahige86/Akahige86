@@ -1,0 +1,162 @@
+# Backstage Application Configuration
+# Design Pattern: Self-Service Platform
+
+app:
+  title: Agricultural MLOps Platform
+  baseUrl: http://localhost:3000
+
+organization:
+  name: AgriculturalMLOps
+
+backend:
+  baseUrl: http://localhost:7007
+  listen:
+    port: 7007
+
+  cors:
+    origin: http://localhost:3000
+    methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+    credentials: true
+
+  database:
+    client: better-sqlite3
+    connection: ':memory:'
+
+  # Azure integration
+  azure:
+    enabled: true
+    tenantId: ${AZURE_TENANT_ID}
+    clientId: ${AZURE_CLIENT_ID}
+    clientSecret: ${AZURE_CLIENT_SECRET}
+
+# Integration configurations
+integrations:
+  github:
+    - host: github.com
+      token: ${GITHUB_TOKEN}
+
+  azure:
+    - host: dev.azure.com
+      token: ${AZURE_DEVOPS_TOKEN}
+
+# Catalog configuration
+catalog:
+  import:
+    entityFilename: catalog-info.yaml
+    pullRequestBranchName: backstage-integration
+
+  rules:
+    - allow: [Component, System, API, Resource, Location, Domain]
+
+  locations:
+    # Platform components
+    - type: file
+      target: ./catalog/platform-components.yaml
+
+    # Templates
+    - type: file
+      target: ./templates/ml-model-template/template.yaml
+
+    - type: file
+      target: ./templates/data-pipeline-template/template.yaml
+
+    # GitHub discovery
+    - type: url
+      target: https://github.com/YOUR_ORG/YOUR_REPO/blob/main/backstage/catalog/*.yaml
+
+  providers:
+    github:
+      providerId:
+        organization: 'YOUR_ORG'
+        catalogPath: '/backstage/catalog/*.yaml'
+        filters:
+          branch: 'main'
+          repository: '.*'
+        schedule:
+          frequency: { minutes: 30 }
+          timeout: { minutes: 3 }
+
+# Authentication
+auth:
+  environment: development
+  providers:
+    github:
+      development:
+        clientId: ${GITHUB_CLIENT_ID}
+        clientSecret: ${GITHUB_CLIENT_SECRET}
+
+    microsoft:
+      development:
+        clientId: ${AZURE_CLIENT_ID}
+        clientSecret: ${AZURE_CLIENT_SECRET}
+        tenantId: ${AZURE_TENANT_ID}
+
+# Templates configuration
+scaffolder:
+  defaultAuthor:
+    name: Platform Team
+    email: platform@example.com
+
+# TechDocs configuration
+techdocs:
+  builder: 'local'
+  generator:
+    runIn: 'local'
+  publisher:
+    type: 'local'
+
+# Kubernetes plugin
+kubernetes:
+  serviceLocatorMethod:
+    type: 'multiTenant'
+  clusterLocatorMethods:
+    - type: 'config'
+      clusters:
+        - url: ${K8S_CLUSTER_URL}
+          name: aks-agri-mlops-dev
+          authProvider: 'azure'
+          skipTLSVerify: false
+          skipMetricsLookup: false
+
+# Azure DevOps plugin
+azureDevOps:
+  host: dev.azure.com
+  token: ${AZURE_DEVOPS_TOKEN}
+  organization: YOUR_ORG
+
+# Cost Insights plugin
+costInsights:
+  engineerCost: 200000
+  engineerThreshold: 0.5
+  products:
+    computeCosts:
+      name: Compute
+      icon: compute
+    networkCosts:
+      name: Network
+      icon: network
+    storageCosts:
+      name: Storage
+      icon: storage
+
+# MLOps-specific configuration
+mlops:
+  mlflowUrl: ${MLFLOW_TRACKING_URI}
+  azureMLWorkspace:
+    subscriptionId: ${AZURE_SUBSCRIPTION_ID}
+    resourceGroup: rg-agri-mlops-dev
+    workspaceName: mlw-agri-mlops-dev
+
+# Monitoring integration
+prometheus:
+  url: ${PROMETHEUS_URL}
+
+grafana:
+  domain: ${GRAFANA_DOMAIN}
+  unifiedAlerting: true
+
+# Feature flags
+featureFlags:
+  enableMLModelCatalog: true
+  enableDataPipelineCatalog: true
+  enableCostOptimization: true

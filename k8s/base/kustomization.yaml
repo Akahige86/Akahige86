@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: agri-mlops
+
+resources:
+- namespace.yaml
+- model-server-deployment.yaml
+- mlflow-deployment.yaml
+
+commonLabels:
+  platform: agri-mlops
+  managed-by: argocd

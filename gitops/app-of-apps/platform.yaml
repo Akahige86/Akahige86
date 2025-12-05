@@ -1,0 +1,27 @@
+# App of Apps Pattern
+# Design Pattern: Hierarchical application management
+# This manages all platform components as a single unit
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform
+  namespace: argocd
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/YOUR_USERNAME/Akahige86.git
+    targetRevision: main
+    path: gitops/applications
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

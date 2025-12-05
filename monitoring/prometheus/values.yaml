@@ -1,0 +1,144 @@
+# Prometheus configuration for Helm chart
+# Install with: helm install prometheus prometheus-community/kube-prometheus-stack -f values.yaml
+
+prometheus:
+  prometheusSpec:
+    retention: 30d
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: managed-premium
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 50Gi
+
+    # Service monitor for model server
+    additionalServiceMonitors:
+      - name: model-server-metrics
+        selector:
+          matchLabels:
+            app: model-server
+        endpoints:
+          - port: http
+            path: /metrics
+            interval: 30s
+
+    # Rules for alerting
+    additionalPrometheusRulesMap:
+      ml-model-rules:
+        groups:
+          - name: ml-model-alerts
+            interval: 30s
+            rules:
+              - alert: HighModelLatency
+                expr: histogram_quantile(0.95, rate(model_prediction_latency_seconds_bucket[5m])) > 2
+                for: 5m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: "High model prediction latency"
+                  description: "95th percentile latency is {{ $value }}s"
+
+              - alert: HighErrorRate
+                expr: rate(model_prediction_errors_total[5m]) > 0.1
+                for: 5m
+                labels:
+                  severity: critical
+                annotations:
+                  summary: "High model prediction error rate"
+                  description: "Error rate is {{ $value }} errors/sec"
+
+              - alert: ModelServerDown
+                expr: up{job="model-server"} == 0
+                for: 2m
+                labels:
+                  severity: critical
+                annotations:
+                  summary: "Model server is down"
+                  description: "Model server has been down for 2 minutes"
+
+grafana:
+  enabled: true
+  adminPassword: "changeme"
+
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          url: http://prometheus-operated:9090
+          isDefault: true
+
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: 'default'
+          orgId: 1
+          folder: ''
+          type: file
+          disableDeletion: false
+          editable: true
+          options:
+            path: /var/lib/grafana/dashboards/default
+
+  dashboards:
+    default:
+      ml-model-dashboard:
+        json: |
+          {
+            "dashboard": {
+              "title": "ML Model Performance",
+              "panels": [
+                {
+                  "title": "Prediction Latency",
+                  "targets": [
+                    {
+                      "expr": "histogram_quantile(0.95, rate(model_prediction_latency_seconds_bucket[5m]))"
+                    }
+                  ]
+                },
+                {
+                  "title": "Predictions per Second",
+                  "targets": [
+                    {
+                      "expr": "rate(model_predictions_total[5m])"
+                    }
+                  ]
+                },
+                {
+                  "title": "Error Rate",
+                  "targets": [
+                    {
+                      "expr": "rate(model_prediction_errors_total[5m])"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+
+  persistence:
+    enabled: true
+    storageClassName: managed-premium
+    size: 10Gi
+
+alertmanager:
+  enabled: true
+  config:
+    global:
+      resolve_timeout: 5m
+
+    route:
+      group_by: ['alertname', 'cluster']
+      group_wait: 10s
+      group_interval: 10s
+      repeat_interval: 12h
+      receiver: 'team-notifications'
+
+    receivers:
+      - name: 'team-notifications'
+        webhook_configs:
+          - url: 'http://webhook-receiver:8080/alerts'
