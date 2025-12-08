@@ -1,0 +1,367 @@
+# Global Variables - Applied to All Hosts
+# This file contains configuration shared across all environments and hosts
+
+---
+# ============================================================================
+# FOREMAN/KATELLO CONNECTION
+# ============================================================================
+foreman_server_url: "{{ lookup('env', 'FOREMAN_URL') | default('https://foreman.example.com', true) }}"
+foreman_username: "{{ lookup('env', 'FOREMAN_USERNAME') | default('admin', true) }}"
+foreman_password: "{{ lookup('env', 'FOREMAN_PASSWORD') }}"
+foreman_validate_certs: false  # Set to true in production with valid SSL certs
+foreman_api_timeout: 120
+
+# ============================================================================
+# ORGANIZATION & LOCATION STRUCTURE
+# ============================================================================
+# Organizations: Top-level tenancy isolation
+foreman_organizations:
+  - name: "Default Organization"
+    description: "Default organization for all resources"
+    label: "default_org"
+    state: present
+
+  - name: "Development"
+    description: "Development environment organization"
+    label: "dev_org"
+    state: present
+
+  - name: "Production"
+    description: "Production environment organization"
+    label: "prod_org"
+    state: present
+
+# Locations: Geographic or datacenter-based organization
+foreman_locations:
+  - name: "Default Location"
+    description: "Default location"
+    organizations:
+      - "Default Organization"
+    state: present
+
+  - name: "US-East"
+    description: "US East datacenter"
+    organizations:
+      - "Development"
+      - "Production"
+    state: present
+
+  - name: "US-West"
+    description: "US West datacenter"
+    organizations:
+      - "Development"
+      - "Production"
+    state: present
+
+# ============================================================================
+# LIFECYCLE ENVIRONMENTS
+# ============================================================================
+# Lifecycle Environments: Content promotion path (Dev → QA → Staging → Prod)
+foreman_lifecycle_environments:
+  - name: "Development"
+    description: "Development environment for testing"
+    organization: "Default Organization"
+    prior: "Library"  # Library is the default base environment
+    state: present
+
+  - name: "QA"
+    description: "Quality Assurance environment"
+    organization: "Default Organization"
+    prior: "Development"
+    state: present
+
+  - name: "Staging"
+    description: "Staging environment - pre-production testing"
+    organization: "Default Organization"
+    prior: "QA"
+    state: present
+
+  - name: "Production"
+    description: "Production environment"
+    organization: "Default Organization"
+    prior: "Staging"
+    state: present
+
+# ============================================================================
+# PRODUCTS & REPOSITORIES
+# ============================================================================
+# Products: Collections of repositories
+foreman_products:
+  - name: "Red Hat Enterprise Linux"
+    organization: "Default Organization"
+    description: "Red Hat Enterprise Linux content"
+    state: present
+
+  - name: "Custom Content"
+    organization: "Default Organization"
+    description: "Custom internal repositories"
+    state: present
+
+# Repositories: Actual content sources
+foreman_repositories:
+  # RHEL 9 BaseOS
+  - name: "RHEL 9 BaseOS x86_64"
+    product: "Red Hat Enterprise Linux"
+    organization: "Default Organization"
+    content_type: yum
+    url: "https://cdn.redhat.com/content/dist/rhel9/9/x86_64/baseos/os"
+    download_policy: on_demand  # Options: immediate, on_demand, background
+    mirror_on_sync: true
+    state: present
+
+  # RHEL 9 AppStream
+  - name: "RHEL 9 AppStream x86_64"
+    product: "Red Hat Enterprise Linux"
+    organization: "Default Organization"
+    content_type: yum
+    url: "https://cdn.redhat.com/content/dist/rhel9/9/x86_64/appstream/os"
+    download_policy: on_demand
+    mirror_on_sync: true
+    state: present
+
+  # Custom repository example
+  - name: "EPEL 9 x86_64"
+    product: "Custom Content"
+    organization: "Default Organization"
+    content_type: yum
+    url: "https://dl.fedoraproject.org/pub/epel/9/Everything/x86_64/"
+    download_policy: on_demand
+    mirror_on_sync: true
+    state: present
+
+# ============================================================================
+# CONTENT VIEWS
+# ============================================================================
+# Content Views: Filtered and versioned collection of repositories
+foreman_content_views:
+  - name: "RHEL9-Base"
+    organization: "Default Organization"
+    description: "Base RHEL 9 content view"
+    repositories:
+      - name: "RHEL 9 BaseOS x86_64"
+        product: "Red Hat Enterprise Linux"
+      - name: "RHEL 9 AppStream x86_64"
+        product: "Red Hat Enterprise Linux"
+    state: present
+    auto_publish: false
+
+  - name: "RHEL9-Custom"
+    organization: "Default Organization"
+    description: "RHEL 9 with custom content"
+    repositories:
+      - name: "RHEL 9 BaseOS x86_64"
+        product: "Red Hat Enterprise Linux"
+      - name: "RHEL 9 AppStream x86_64"
+        product: "Red Hat Enterprise Linux"
+      - name: "EPEL 9 x86_64"
+        product: "Custom Content"
+    state: present
+    auto_publish: false
+
+# Composite Content Views: Combination of multiple content views
+foreman_composite_content_views:
+  - name: "RHEL9-Complete"
+    organization: "Default Organization"
+    description: "Complete RHEL 9 stack with all components"
+    component_content_views:
+      - content_view: "RHEL9-Base"
+        latest: true
+      - content_view: "RHEL9-Custom"
+        latest: true
+    auto_publish: false
+    state: present
+
+# ============================================================================
+# ACTIVATION KEYS
+# ============================================================================
+# Activation Keys: Credentials for host registration
+foreman_activation_keys:
+  - name: "rhel9-dev"
+    organization: "Default Organization"
+    lifecycle_environment: "Development"
+    content_view: "RHEL9-Complete"
+    description: "Activation key for RHEL 9 development servers"
+    auto_attach: true
+    release_version: "9"
+    service_level: "Standard"
+    usage: "Development"
+    state: present
+
+  - name: "rhel9-prod"
+    organization: "Default Organization"
+    lifecycle_environment: "Production"
+    content_view: "RHEL9-Complete"
+    description: "Activation key for RHEL 9 production servers"
+    auto_attach: true
+    release_version: "9"
+    service_level: "Premium"
+    usage: "Production"
+    state: present
+
+# ============================================================================
+# HOST GROUPS
+# ============================================================================
+# Host Groups: Templates for host configuration
+foreman_host_groups:
+  - name: "RHEL9-Servers"
+    organization: "Default Organization"
+    location: "US-East"
+    description: "RHEL 9 server host group"
+    lifecycle_environment: "Development"
+    content_view: "RHEL9-Complete"
+    activation_keys:
+      - "rhel9-dev"
+    architecture: "x86_64"
+    operatingsystem: "RedHat 9"
+    medium: "RHEL9 BaseOS"
+    partition_table: "Kickstart default"
+    pxe_loader: "PXELinux BIOS"
+    state: present
+
+  - name: "RHEL9-Web-Servers"
+    organization: "Default Organization"
+    location: "US-East"
+    description: "RHEL 9 web server host group"
+    parent: "RHEL9-Servers"
+    lifecycle_environment: "Development"
+    content_view: "RHEL9-Complete"
+    state: present
+
+# ============================================================================
+# COMPUTE RESOURCES
+# ============================================================================
+# Compute Resources: Cloud/virtualization providers
+foreman_compute_resources:
+  - name: "Azure-US-East"
+    provider: azurerm
+    organization: "Default Organization"
+    location: "US-East"
+    description: "Azure US East region"
+    # Azure-specific parameters would go here
+    state: present
+
+  - name: "VMware-Datacenter"
+    provider: vmware
+    organization: "Default Organization"
+    location: "US-East"
+    description: "VMware vCenter datacenter"
+    # VMware-specific parameters would go here
+    state: present
+
+# ============================================================================
+# USERS & ROLES
+# ============================================================================
+# Roles: Permission sets
+foreman_roles:
+  - name: "DevOps Engineer"
+    description: "DevOps team members with broad access"
+    state: present
+
+  - name: "Developer"
+    description: "Developers with limited access to dev environments"
+    state: present
+
+  - name: "Viewer"
+    description: "Read-only access for monitoring and auditing"
+    state: present
+
+# Users
+foreman_users:
+  - login: "devops.user"
+    firstname: "DevOps"
+    lastname: "User"
+    mail: "devops@example.com"
+    auth_source: "Internal"
+    organizations:
+      - "Default Organization"
+      - "Development"
+    locations:
+      - "US-East"
+    roles:
+      - "DevOps Engineer"
+    admin: false
+    state: present
+
+# ============================================================================
+# GLOBAL PARAMETERS
+# ============================================================================
+# Global Parameters: Variables available to all hosts
+foreman_global_parameters:
+  - name: "enable_epel"
+    value: "true"
+    parameter_type: "boolean"
+
+  - name: "time_zone"
+    value: "UTC"
+    parameter_type: "string"
+
+  - name: "ntp_servers"
+    value: "time.google.com,time.cloudflare.com"
+    parameter_type: "string"
+
+# ============================================================================
+# SYNC PLANS
+# ============================================================================
+# Sync Plans: Automated repository synchronization
+foreman_sync_plans:
+  - name: "Daily Sync"
+    organization: "Default Organization"
+    interval: "daily"
+    sync_date: "2024-01-01 02:00:00"
+    enabled: true
+    description: "Daily repository synchronization at 2 AM"
+    products:
+      - "Red Hat Enterprise Linux"
+      - "Custom Content"
+    state: present
+
+# ============================================================================
+# SMART PROXIES
+# ============================================================================
+# Smart Proxies: Foreman proxies for distributed environments
+foreman_smart_proxies:
+  - name: "foreman.example.com"
+    url: "https://foreman.example.com:9090"
+    organization: "Default Organization"
+    location: "US-East"
+    state: present
+
+# ============================================================================
+# ANSIBLE CONFIGURATION
+# ============================================================================
+ansible_python_interpreter: /usr/bin/python3
+ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+
+# Retry settings
+ansible_retry_count: 3
+ansible_retry_delay: 5
+
+# Logging
+ansible_log_level: info  # debug, info, warning, error
+
+# ============================================================================
+# DEVOPS PATTERNS & BEST PRACTICES
+# ============================================================================
+# These variables demonstrate DevOps best practices
+
+# GitOps - All configuration is version controlled
+gitops_enabled: true
+gitops_repo: "https://github.com/your-org/foreman-config.git"
+gitops_branch: "main"
+
+# Immutable Infrastructure
+immutable_infrastructure: true
+deploy_strategy: "blue_green"  # blue_green, rolling, recreate
+
+# Observability
+monitoring_enabled: true
+logging_enabled: true
+tracing_enabled: true
+
+# Security
+ssl_verify: true  # Override to false in development only
+secrets_backend: "azure_keyvault"  # azure_keyvault, hashicorp_vault, ansible_vault
+
+# Compliance
+compliance_enabled: true
+compliance_profile: "cis_rhel9"

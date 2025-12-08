@@ -1,0 +1,82 @@
+# Main tasks file for foreman_organization role
+# This role manages Foreman/Katello Organizations
+
+---
+- name: Validate required variables
+  ansible.builtin.assert:
+    that:
+      - foreman_server_url is defined
+      - foreman_username is defined
+      - foreman_password is defined
+      - foreman_organizations is defined
+    fail_msg: "Required variables are not defined. Check group_vars/all.yml"
+    success_msg: "All required variables are defined"
+  tags: always
+
+- name: Display organization configuration
+  ansible.builtin.debug:
+    msg: "Configuring {{ foreman_organizations | length }} organizations on {{ foreman_server_url }}"
+    verbosity: 1
+  tags: always
+
+- name: Manage Foreman Organizations
+  theforeman.foreman.organization:
+    server_url: "{{ foreman_server_url }}"
+    username: "{{ foreman_username }}"
+    password: "{{ foreman_password }}"
+    validate_certs: "{{ foreman_validate_certs | default(false) }}"
+    name: "{{ item.name }}"
+    description: "{{ item.description | default(omit) }}"
+    label: "{{ item.label | default(omit) }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ foreman_organizations }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: organization_result
+  retries: "{{ foreman_api_retry_count | default(3) }}"
+  delay: "{{ foreman_api_retry_delay | default(5) }}"
+  until: organization_result is succeeded
+  tags:
+    - organizations
+    - foreman_api
+
+- name: Display organization results
+  ansible.builtin.debug:
+    msg: "Organization '{{ item.item.name }}' - Changed: {{ item.changed }}"
+  loop: "{{ organization_result.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: organization_result is defined
+  tags: organizations
+
+- name: Gather organization information
+  theforeman.foreman.organization_info:
+    server_url: "{{ foreman_server_url }}"
+    username: "{{ foreman_username }}"
+    password: "{{ foreman_password }}"
+    validate_certs: "{{ foreman_validate_certs | default(false) }}"
+    name: "{{ item.name }}"
+  loop: "{{ foreman_organizations }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: organization_info
+  when:
+    - item.state | default('present') == 'present'
+    - foreman_gather_info | default(false)
+  tags:
+    - organizations
+    - info
+
+- name: Save organization information to file
+  ansible.builtin.copy:
+    content: "{{ organization_info | to_nice_json }}"
+    dest: "{{ playbook_dir }}/reports/organizations-{{ ansible_date_time.iso8601_basic_short }}.json"
+    mode: '0644'
+  when:
+    - organization_info is defined
+    - organization_info.results is defined
+    - foreman_save_reports | default(false)
+  delegate_to: localhost
+  tags:
+    - organizations
+    - reports

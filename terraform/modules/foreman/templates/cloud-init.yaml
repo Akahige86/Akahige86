@@ -1,0 +1,223 @@
+#cloud-config
+# Cloud-init configuration for Foreman/Katello installation
+# This script runs on first boot to prepare the system
+
+# Set hostname
+hostname: ${fqdn}
+fqdn: ${fqdn}
+manage_etc_hosts: true
+
+# Update packages
+package_update: true
+package_upgrade: true
+
+# Install required packages
+packages:
+  - vim
+  - wget
+  - curl
+  - git
+  - tmux
+  - htop
+  - net-tools
+  - firewalld
+  - chrony
+  - python3
+  - python3-pip
+
+# Configure firewall
+runcmd:
+  # Set SELinux to permissive (required for Foreman/Katello)
+  - setenforce 0
+  - sed -i 's/^SELINUX=.*/SELINUX=permissive/' /etc/selinux/config
+
+  # Configure firewall for Foreman/Katello
+  - systemctl enable --now firewalld
+  - firewall-cmd --permanent --add-service=http
+  - firewall-cmd --permanent --add-service=https
+  - firewall-cmd --permanent --add-port=8443/tcp
+  - firewall-cmd --permanent --add-port=8140/tcp
+  - firewall-cmd --permanent --add-port=9090/tcp
+  - firewall-cmd --permanent --add-port=53/tcp
+  - firewall-cmd --permanent --add-port=53/udp
+  - firewall-cmd --permanent --add-port=67-69/udp
+  - firewall-cmd --permanent --add-port=80/tcp
+  - firewall-cmd --permanent --add-port=443/tcp
+  - firewall-cmd --permanent --add-port=5647/tcp
+  - firewall-cmd --reload
+
+  # Ensure hostname is set correctly
+  - hostnamectl set-hostname ${fqdn}
+  - echo "127.0.0.1 ${fqdn}" >> /etc/hosts
+
+  # Format and mount data disk
+  - |
+    if [ -b /dev/sdc ]; then
+      mkfs.xfs /dev/sdc
+      mkdir -p /var/lib/pulp
+      echo '/dev/sdc /var/lib/pulp xfs defaults 0 0' >> /etc/fstab
+      mount -a
+      chown -R apache:apache /var/lib/pulp
+    fi
+
+  # Enable and configure chrony for time synchronization
+  - systemctl enable --now chronyd
+
+  # Install Foreman repository
+  - |
+    cat > /etc/yum.repos.d/foreman.repo << 'EOF'
+    [foreman]
+    name=Foreman ${foreman_version}
+    baseurl=https://yum.theforeman.org/releases/${foreman_version}/el$releasever/$basearch
+    enabled=1
+    gpgcheck=1
+    gpgkey=https://yum.theforeman.org/releases/${foreman_version}/RPM-GPG-KEY-foreman
+
+    [foreman-plugins]
+    name=Foreman plugins ${foreman_version}
+    baseurl=https://yum.theforeman.org/plugins/${foreman_version}/el$releasever/$basearch
+    enabled=1
+    gpgcheck=1
+    gpgkey=https://yum.theforeman.org/releases/${foreman_version}/RPM-GPG-KEY-foreman
+    EOF
+
+  # Install Katello repository
+  - |
+    dnf install -y https://yum.theforeman.org/katello/${katello_version}/katello/el$(rpm -E %rhel)/x86_64/katello-repos-latest.rpm
+
+  # Enable required modules for RHEL 8+
+  - |
+    if [ $(rpm -E %rhel) -ge 8 ]; then
+      dnf module enable -y foreman:el$(rpm -E %rhel)
+      dnf module enable -y katello:el$(rpm -E %rhel)
+      dnf module enable -y pulpcore:el$(rpm -E %rhel)
+    fi
+
+  # Update all packages
+  - dnf update -y
+
+  # Install foreman-installer with Katello scenario
+  - dnf install -y foreman-installer-katello
+
+  # Create installation log directory
+  - mkdir -p /var/log/foreman-installer
+
+  # Run Foreman installer (this takes 20-30 minutes)
+  # Note: This is commented out by default - run manually or via Ansible
+  # Uncomment the following line to auto-install on first boot
+  # - foreman-installer --scenario katello --foreman-initial-admin-password='changeme' 2>&1 | tee /var/log/foreman-installer/initial-install.log
+
+  # Create a marker file to indicate cloud-init completion
+  - touch /var/lib/cloud/instance/foreman-ready
+  - echo "Foreman/Katello server preparation completed at $(date)" > /var/lib/cloud/instance/foreman-ready
+
+# Write additional configuration files
+write_files:
+  - path: /root/foreman-installer.sh
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      # Foreman installer script
+      # Run this manually after cloud-init completes
+
+      set -e
+
+      echo "Starting Foreman/Katello installation..."
+      echo "This will take approximately 20-30 minutes."
+
+      # Run the installer
+      foreman-installer --scenario katello \
+        --foreman-initial-admin-password='${admin_password}' \
+        --foreman-initial-organization='Default Organization' \
+        --foreman-initial-location='Default Location' \
+        --enable-foreman-plugin-ansible \
+        --enable-foreman-plugin-remote-execution \
+        --enable-foreman-plugin-openscap \
+        --enable-foreman-plugin-discovery \
+        --enable-foreman-plugin-bootdisk \
+        --enable-foreman-plugin-templates \
+        --enable-foreman-plugin-tasks \
+        --enable-foreman-cli \
+        --enable-foreman-cli-ansible \
+        --enable-foreman-cli-remote-execution \
+        --enable-foreman-cli-openscap \
+        2>&1 | tee /var/log/foreman-installer/foreman-installer.log
+
+      echo "Installation completed!"
+      echo "Access Foreman at: https://${fqdn}"
+      echo "Username: admin"
+      echo "Password: (as specified in installer)"
+
+      # Verify installation
+      hammer ping
+
+  - path: /root/post-install.sh
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      # Post-installation configuration script
+
+      echo "Configuring Foreman/Katello..."
+
+      # Enable and start services
+      systemctl enable --now foreman
+      systemctl enable --now dynflowd
+      systemctl enable --now pulpcore-api
+      systemctl enable --now pulpcore-content
+      systemctl enable --now pulpcore-worker@1
+      systemctl enable --now pulpcore-worker@2
+
+      # Configure hammer CLI
+      mkdir -p ~/.hammer
+      cat > ~/.hammer/cli_config.yml << EOF
+      :foreman:
+        :host: 'https://${fqdn}'
+        :username: 'admin'
+        :password: 'changeme'
+        :request_timeout: 120
+      EOF
+
+      echo "Post-installation configuration completed!"
+
+  - path: /etc/motd
+    content: |
+      ╔═══════════════════════════════════════════════════════════╗
+      ║         Foreman/Katello Server                            ║
+      ║         Version: ${foreman_version} / ${katello_version}  ║
+      ╚═══════════════════════════════════════════════════════════╝
+
+      Web Interface: https://${fqdn}
+      API Endpoint:  https://${fqdn}/api
+
+      To complete installation, run:
+        sudo /root/foreman-installer.sh
+
+      To verify installation:
+        hammer ping
+        systemctl status foreman
+
+      For help: https://theforeman.org/documentation.html
+
+# Set timezone
+timezone: UTC
+
+# Power state - reboot after cloud-init completes
+# Uncomment if you want automatic reboot
+# power_state:
+#   mode: reboot
+#   message: Rebooting after cloud-init completion
+#   timeout: 30
+#   condition: True
+
+# Final message
+final_message: |
+  Foreman/Katello server preparation completed!
+  System is ready for Foreman installation.
+
+  Next steps:
+  1. SSH to the server
+  2. Run: sudo /root/foreman-installer.sh
+  3. Wait 20-30 minutes for installation
+  4. Access Foreman at: https://${fqdn}
+
+  Installation took $UPTIME seconds

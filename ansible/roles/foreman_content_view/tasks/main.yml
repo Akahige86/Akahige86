@@ -1,0 +1,47 @@
+# Main tasks for foreman_content_view role
+# Manages Content Views in Foreman/Katello
+
+---
+- name: Create/Update Content Views
+  theforeman.foreman.content_view:
+    server_url: "{{ foreman_server_url }}"
+    username: "{{ foreman_username }}"
+    password: "{{ foreman_password }}"
+    validate_certs: "{{ foreman_validate_certs | default(false) }}"
+    name: "{{ item.name }}"
+    description: "{{ item.description | default(omit) }}"
+    organization: "{{ item.organization }}"
+    repositories: "{{ item.repositories | default([]) }}"
+    auto_publish: "{{ item.auto_publish | default(false) }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ foreman_content_views }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: cv_result
+  retries: 3
+  delay: 5
+  until: cv_result is succeeded
+  tags:
+    - content_views
+    - foreman_api
+
+- name: Publish Content Views
+  theforeman.foreman.content_view_version:
+    server_url: "{{ foreman_server_url }}"
+    username: "{{ foreman_username }}"
+    password: "{{ foreman_password }}"
+    validate_certs: "{{ foreman_validate_certs | default(false) }}"
+    content_view: "{{ item.name }}"
+    organization: "{{ item.organization }}"
+    version: "{{ item.version | default(omit) }}"
+    lifecycle_environments: "{{ item.lifecycle_environments | default(['Library']) }}"
+  loop: "{{ foreman_content_views }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') == 'present'
+    - item.publish | default(false)
+  register: cv_publish_result
+  tags:
+    - content_views
+    - publish

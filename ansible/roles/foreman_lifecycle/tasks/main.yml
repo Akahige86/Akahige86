@@ -1,0 +1,25 @@
+# Main tasks for foreman_lifecycle role
+# Manages Lifecycle Environments in Foreman/Katello
+
+---
+- name: Manage Foreman Lifecycle Environments
+  theforeman.foreman.lifecycle_environment:
+    server_url: "{{ foreman_server_url }}"
+    username: "{{ foreman_username }}"
+    password: "{{ foreman_password }}"
+    validate_certs: "{{ foreman_validate_certs | default(false) }}"
+    name: "{{ item.name }}"
+    description: "{{ item.description | default(omit) }}"
+    organization: "{{ item.organization }}"
+    prior: "{{ item.prior }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ foreman_lifecycle_environments }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lifecycle_result
+  retries: 3
+  delay: 5
+  until: lifecycle_result is succeeded
+  tags:
+    - lifecycle
+    - foreman_api

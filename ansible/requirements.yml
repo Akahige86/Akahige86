@@ -1,0 +1,27 @@
+# Ansible Collections and Roles Requirements
+# Install with: ansible-galaxy collection install -r requirements.yml
+
+---
+collections:
+  # Foreman/Katello Ansible Collection - Primary collection for Foreman automation
+  - name: theforeman.foreman
+    version: ">=4.0.0"
+    source: https://galaxy.ansible.com
+
+  # Additional useful collections
+  - name: ansible.posix
+    version: ">=1.5.0"
+
+  - name: community.general
+    version: ">=7.0.0"
+
+  - name: community.crypto
+    version: ">=2.0.0"
+
+  - name: ansible.utils
+    version: ">=2.0.0"
+
+# Optional: Additional roles from Galaxy
+# roles:
+#   - name: geerlingguy.postgresql
+#     version: "3.4.0"

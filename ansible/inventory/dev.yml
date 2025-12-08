@@ -1,0 +1,55 @@
+# Development Environment Inventory
+# This inventory defines the Foreman/Katello server and managed hosts for dev
+
+---
+all:
+  children:
+    foreman_servers:
+      hosts:
+        foreman-dev:
+          ansible_host: "{{ lookup('env', 'FOREMAN_HOST') | default('foreman-dev.example.com', true) }}"
+          ansible_user: foremanadmin
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa
+          ansible_python_interpreter: /usr/bin/python3
+
+          # Foreman Connection Details
+          foreman_server_url: "https://{{ ansible_host }}"
+          foreman_username: "{{ lookup('env', 'FOREMAN_USERNAME') | default('admin', true) }}"
+          foreman_password: "{{ lookup('env', 'FOREMAN_PASSWORD') }}"
+          foreman_validate_certs: false  # Set to true in production with valid certs
+
+          # Foreman Configuration
+          foreman_organization: "Default Organization"
+          foreman_location: "Default Location"
+
+    # Managed hosts that will be registered with Foreman
+    managed_hosts:
+      hosts:
+        # Example managed host - add your servers here
+        # rhel-host-01:
+        #   ansible_host: 192.168.1.10
+        #   ansible_user: root
+        #   foreman_hostgroup: "RHEL-Servers"
+      children:
+        rhel_servers:
+          hosts:
+            # Add RHEL servers here
+        centos_servers:
+          hosts:
+            # Add CentOS servers here
+        ubuntu_servers:
+          hosts:
+            # Add Ubuntu servers here
+
+  vars:
+    # Global variables for all hosts
+    ansible_connection: ssh
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+
+    # Foreman API Configuration
+    foreman_api_timeout: 120
+    foreman_validate_certs: false
+
+    # Environment
+    environment_name: development
+    deployment_region: eastus

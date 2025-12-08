@@ -1,0 +1,46 @@
+# Python Requirements
+# Install with: pip install -r requirements.txt
+
+# Ansible and related tools
+ansible>=2.15.0,<2.16.0
+ansible-lint>=6.17.0
+yamllint>=1.32.0
+
+# Testing frameworks
+molecule>=6.0.0
+molecule-docker>=2.1.0
+pytest>=7.4.0
+pytest-ansible>=4.1.0
+
+# Azure SDK (for dynamic inventory and integrations)
+azure-cli-core>=2.51.0
+azure-mgmt-compute>=30.0.0
+azure-mgmt-network>=25.0.0
+azure-mgmt-resource>=23.0.0
+
+# Utility libraries
+jinja2>=3.1.2
+requests>=2.31.0
+urllib3>=2.0.4
+
+# JSON/YAML processing
+pyyaml>=6.0.1
+jmespath>=1.0.1
+
+# Code quality
+black>=23.7.0
+flake8>=6.1.0
+pylint>=2.17.5
+
+# Documentation generation
+mkdocs>=1.5.0
+mkdocs-material>=9.2.0
+pymdown-extensions>=10.1
+
+# Security scanning
+bandit>=1.7.5
+safety>=2.3.5
+
+# API testing
+pytest-bdd>=6.1.1
+requests-mock>=1.11.0

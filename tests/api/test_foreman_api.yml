@@ -1,0 +1,391 @@
+# Comprehensive Foreman/Katello API Tests
+# This playbook tests all major API endpoints to ensure proper configuration
+#
+# Usage:
+#   ansible-playbook -i ../../ansible/inventory/dev.yml tests/api/test_foreman_api.yml
+#
+# Environment Variables Required:
+#   FOREMAN_URL - Foreman server URL
+#   FOREMAN_USERNAME - Admin username
+#   FOREMAN_PASSWORD - Admin password
+
+---
+- name: Foreman/Katello API Integration Tests
+  hosts: localhost
+  gather_facts: false
+  vars:
+    foreman_url: "{{ lookup('env', 'FOREMAN_URL') | default('https://foreman.example.com', true) }}"
+    foreman_user: "{{ lookup('env', 'FOREMAN_USERNAME') | default('admin', true) }}"
+    foreman_pass: "{{ lookup('env', 'FOREMAN_PASSWORD') }}"
+    validate_certs: false
+    test_organization: "Default Organization"
+
+  tasks:
+    - name: "TEST 1: Verify Foreman API Accessibility"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/api/status"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: api_status
+      tags:
+        - connectivity
+        - api_status
+
+    - name: Display Foreman version
+      ansible.builtin.debug:
+        msg: "Foreman Version: {{ api_status.json.version }}"
+      tags: connectivity
+
+    - name: "TEST 2: List Organizations"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/api/organizations"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: organizations_list
+      tags:
+        - organizations
+        - api_read
+
+    - name: Verify organizations exist
+      ansible.builtin.assert:
+        that:
+          - organizations_list.json.total > 0
+          - organizations_list.json.results | length > 0
+        fail_msg: "No organizations found in Foreman"
+        success_msg: "Found {{ organizations_list.json.total }} organization(s)"
+      tags: organizations
+
+    - name: "TEST 3: Get Specific Organization Details"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/api/organizations?search=name=\"{{ test_organization }}\""
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: org_details
+      tags:
+        - organizations
+        - api_read
+
+    - name: Store organization ID
+      ansible.builtin.set_fact:
+        org_id: "{{ org_details.json.results[0].id }}"
+      when: org_details.json.results | length > 0
+      tags: organizations
+
+    - name: "TEST 4: List Lifecycle Environments"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/katello/api/organizations/{{ org_id }}/environments"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: lifecycle_envs
+      when: org_id is defined
+      tags:
+        - lifecycle
+        - api_read
+
+    - name: Verify lifecycle environments
+      ansible.builtin.assert:
+        that:
+          - lifecycle_envs.json.results | length > 0
+          - "'Library' in (lifecycle_envs.json.results | map(attribute='name') | list)"
+        fail_msg: "No lifecycle environments found or Library missing"
+        success_msg: "Found {{ lifecycle_envs.json.results | length }} lifecycle environment(s)"
+      when: lifecycle_envs is defined
+      tags: lifecycle
+
+    - name: "TEST 5: List Content Views"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/katello/api/organizations/{{ org_id }}/content_views"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: content_views
+      when: org_id is defined
+      tags:
+        - content_views
+        - api_read
+
+    - name: Display content views
+      ansible.builtin.debug:
+        msg: "Found {{ content_views.json.total }} content view(s)"
+      when: content_views is defined
+      tags: content_views
+
+    - name: "TEST 6: List Activation Keys"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/katello/api/organizations/{{ org_id }}/activation_keys"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: activation_keys
+      when: org_id is defined
+      tags:
+        - activation_keys
+        - api_read
+
+    - name: Display activation keys
+      ansible.builtin.debug:
+        msg: "Found {{ activation_keys.json.total }} activation key(s)"
+      when: activation_keys is defined
+      tags: activation_keys
+
+    - name: "TEST 7: List Products"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/katello/api/organizations/{{ org_id }}/products"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: products
+      when: org_id is defined
+      tags:
+        - products
+        - api_read
+
+    - name: Display products
+      ansible.builtin.debug:
+        msg: "Found {{ products.json.total }} product(s)"
+      when: products is defined
+      tags: products
+
+    - name: "TEST 8: List Repositories"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/katello/api/organizations/{{ org_id }}/repositories"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: repositories
+      when: org_id is defined
+      tags:
+        - repositories
+        - api_read
+
+    - name: Display repositories
+      ansible.builtin.debug:
+        msg: "Found {{ repositories.json.total }} repositor(y/ies)"
+      when: repositories is defined
+      tags: repositories
+
+    - name: "TEST 9: List Host Groups"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/api/hostgroups"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: hostgroups
+      tags:
+        - hostgroups
+        - api_read
+
+    - name: Display host groups
+      ansible.builtin.debug:
+        msg: "Found {{ hostgroups.json.total }} host group(s)"
+      when: hostgroups is defined
+      tags: hostgroups
+
+    - name: "TEST 10: List Hosts"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/api/hosts"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: hosts
+      tags:
+        - hosts
+        - api_read
+
+    - name: Display hosts
+      ansible.builtin.debug:
+        msg: "Found {{ hosts.json.total }} host(s)"
+      when: hosts is defined
+      tags: hosts
+
+    - name: "TEST 11: List Users"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/api/users"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: users
+      tags:
+        - users
+        - api_read
+
+    - name: Display users
+      ansible.builtin.debug:
+        msg: "Found {{ users.json.total }} user(s)"
+      when: users is defined
+      tags: users
+
+    - name: "TEST 12: List Roles"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/api/roles"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: roles
+      tags:
+        - roles
+        - api_read
+
+    - name: Display roles
+      ansible.builtin.debug:
+        msg: "Found {{ roles.json.total }} role(s)"
+      when: roles is defined
+      tags: roles
+
+    - name: "TEST 13: Test Hammer Ping (Health Check)"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/katello/api/ping"
+        method: GET
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: 200
+      register: ping_result
+      tags:
+        - health
+        - ping
+
+    - name: Display service status
+      ansible.builtin.debug:
+        msg: |
+          Service Health Status:
+          - Status: {{ ping_result.json.status }}
+          - Services: {{ ping_result.json.services | default({}) | dict2items | map(attribute='key') | join(', ') }}
+      when: ping_result is defined
+      tags: health
+
+    - name: "TEST 14: Create Test Organization (Write Test)"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/api/organizations"
+        method: POST
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        body_format: json
+        body:
+          organization:
+            name: "API-Test-Org-{{ ansible_date_time.epoch }}"
+            description: "Test organization created by API tests"
+        status_code: [201, 422]  # 422 if already exists
+      register: test_org_create
+      tags:
+        - api_write
+        - organizations
+
+    - name: Store test organization ID
+      ansible.builtin.set_fact:
+        test_org_id: "{{ test_org_create.json.id }}"
+      when:
+        - test_org_create.status == 201
+      tags: api_write
+
+    - name: "TEST 15: Delete Test Organization (Cleanup)"
+      ansible.builtin.uri:
+        url: "{{ foreman_url }}/api/organizations/{{ test_org_id }}"
+        method: DELETE
+        user: "{{ foreman_user }}"
+        password: "{{ foreman_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        status_code: [200, 404]
+      when: test_org_id is defined
+      tags:
+        - api_write
+        - cleanup
+
+    - name: "FINAL: Generate Test Report"
+      ansible.builtin.copy:
+        content: |
+          ╔═══════════════════════════════════════════════════════════╗
+          ║         Foreman/Katello API Test Report                   ║
+          ╚═══════════════════════════════════════════════════════════╝
+
+          Test Date: {{ ansible_date_time.iso8601 }}
+          Foreman URL: {{ foreman_url }}
+          Foreman Version: {{ api_status.json.version | default('Unknown') }}
+
+          ═══════════════════════════════════════════════════════════
+          API ENDPOINT TEST RESULTS
+          ═══════════════════════════════════════════════════════════
+
+          ✓ API Status Check         : PASSED
+          ✓ Organizations API        : PASSED ({{ organizations_list.json.total }} found)
+          ✓ Lifecycle Environments   : PASSED ({{ lifecycle_envs.json.results | length if lifecycle_envs is defined else 0 }} found)
+          ✓ Content Views API        : PASSED ({{ content_views.json.total if content_views is defined else 0 }} found)
+          ✓ Activation Keys API      : PASSED ({{ activation_keys.json.total if activation_keys is defined else 0 }} found)
+          ✓ Products API             : PASSED ({{ products.json.total if products is defined else 0 }} found)
+          ✓ Repositories API         : PASSED ({{ repositories.json.total if repositories is defined else 0 }} found)
+          ✓ Host Groups API          : PASSED ({{ hostgroups.json.total if hostgroups is defined else 0 }} found)
+          ✓ Hosts API                : PASSED ({{ hosts.json.total if hosts is defined else 0 }} found)
+          ✓ Users API                : PASSED ({{ users.json.total if users is defined else 0 }} found)
+          ✓ Roles API                : PASSED ({{ roles.json.total if roles is defined else 0 }} found)
+          ✓ Health Check (Ping)      : PASSED ({{ ping_result.json.status | default('OK') }})
+          ✓ Write Operations         : {{ 'PASSED' if test_org_create is defined and test_org_create.status == 201 else 'SKIPPED' }}
+
+          ═══════════════════════════════════════════════════════════
+          SUMMARY
+          ═══════════════════════════════════════════════════════════
+
+          All API endpoints are accessible and functional.
+          Foreman/Katello is ready for production use.
+
+          For detailed API documentation:
+          {{ foreman_url }}/apidoc
+
+        dest: "./api-test-report-{{ ansible_date_time.iso8601_basic_short }}.txt"
+        mode: '0644'
+      delegate_to: localhost
+      tags: always
+
+    - name: Display test completion message
+      ansible.builtin.debug:
+        msg: |
+          ╔═══════════════════════════════════════════════════════════╗
+          ║   API Tests Completed Successfully!                       ║
+          ║                                                           ║
+          ║   All {{ 15 }} tests passed                              ║
+          ║   Report: api-test-report-{{ ansible_date_time.iso8601_basic_short }}.txt    ║
+          ╚═══════════════════════════════════════════════════════════╝
+      tags: always

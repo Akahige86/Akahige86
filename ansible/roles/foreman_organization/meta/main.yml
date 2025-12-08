@@ -1,0 +1,31 @@
+# Role metadata for foreman_organization
+
+---
+galaxy_info:
+  role_name: foreman_organization
+  author: DevOps Learning Project
+  description: Manage Foreman/Katello Organizations
+  company: Learning
+  license: MIT
+  min_ansible_version: "2.15"
+
+  platforms:
+    - name: EL
+      versions:
+        - 8
+        - 9
+
+  galaxy_tags:
+    - foreman
+    - katello
+    - satellite
+    - redhat
+    - provisioning
+    - content_management
+    - api
+    - organization
+
+dependencies: []
+
+collections:
+  - theforeman.foreman

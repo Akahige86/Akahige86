@@ -1,0 +1,24 @@
+# Default variables for foreman_organization role
+
+---
+# Connection settings (override in group_vars or inventory)
+foreman_server_url: "https://foreman.example.com"
+foreman_username: "admin"
+foreman_password: "changeme"
+foreman_validate_certs: false
+foreman_api_timeout: 120
+
+# Retry settings for API calls
+foreman_api_retry_count: 3
+foreman_api_retry_delay: 5
+
+# Information gathering
+foreman_gather_info: false
+foreman_save_reports: false
+
+# Default organizations (override in group_vars)
+foreman_organizations:
+  - name: "Default Organization"
+    description: "Default Foreman organization"
+    label: "default_org"
+    state: present

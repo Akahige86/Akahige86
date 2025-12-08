@@ -1,0 +1,193 @@
+# Main Foreman/Katello Configuration Playbook
+# This playbook configures a complete Foreman/Katello setup from scratch
+#
+# Usage:
+#   ansible-playbook -i inventory/dev.yml playbooks/configure_foreman.yml
+#
+# Tags:
+#   --tags organizations     : Only configure organizations
+#   --tags lifecycle         : Only configure lifecycle environments
+#   --tags content_views     : Only configure content views
+#   --tags activation_keys   : Only configure activation keys
+#   --tags "full-config"     : Complete configuration (default)
+
+---
+- name: Configure Foreman/Katello Server
+  hosts: foreman_servers
+  gather_facts: true
+  become: false
+
+  vars:
+    playbook_start_time: "{{ ansible_date_time.iso8601 }}"
+
+  pre_tasks:
+    - name: Display playbook information
+      ansible.builtin.debug:
+        msg: |
+          ╔═══════════════════════════════════════════════════════════╗
+          ║   Foreman/Katello Configuration Playbook                  ║
+          ║   Target: {{ foreman_server_url }}                       ║
+          ║   Organization: {{ foreman_organization }}                ║
+          ║   Started: {{ playbook_start_time }}                     ║
+          ╚═══════════════════════════════════════════════════════════╝
+      tags: always
+
+    - name: Create reports directory
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/reports"
+        state: directory
+        mode: '0755'
+      delegate_to: localhost
+      run_once: true
+      tags: always
+
+    - name: Verify Foreman connectivity
+      ansible.builtin.uri:
+        url: "{{ foreman_server_url }}/api/status"
+        method: GET
+        user: "{{ foreman_username }}"
+        password: "{{ foreman_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ foreman_validate_certs | default(false) }}"
+        status_code: 200
+      register: foreman_status
+      retries: 3
+      delay: 10
+      until: foreman_status.status == 200
+      tags: always
+
+    - name: Display Foreman version information
+      ansible.builtin.debug:
+        msg: |
+          Foreman Version: {{ foreman_status.json.version | default('Unknown') }}
+          API Version: {{ foreman_status.json.api_version | default('Unknown') }}
+      when: foreman_status.json is defined
+      tags: always
+
+  roles:
+    # Stage 1: Foundation - Organizations and Locations
+    - role: foreman_organization
+      tags:
+        - organizations
+        - foundation
+        - full-config
+
+    # Stage 2: Content Pipeline - Lifecycle Environments
+    - role: foreman_lifecycle
+      tags:
+        - lifecycle
+        - content-pipeline
+        - full-config
+
+    # Stage 3: Content Management - Content Views
+    - role: foreman_content_view
+      tags:
+        - content_views
+        - content-pipeline
+        - full-config
+
+    # Stage 4: Host Registration - Activation Keys
+    - role: foreman_activation_key
+      tags:
+        - activation_keys
+        - host-management
+        - full-config
+
+  post_tasks:
+    - name: Generate configuration report
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/configuration-report.j2"
+        dest: "{{ playbook_dir }}/reports/config-report-{{ ansible_date_time.iso8601_basic_short }}.txt"
+        mode: '0644'
+      delegate_to: localhost
+      when: foreman_generate_reports | default(true)
+      tags: always
+
+    - name: Display completion message
+      ansible.builtin.debug:
+        msg: |
+          ╔═══════════════════════════════════════════════════════════╗
+          ║   Configuration Complete!                                 ║
+          ║                                                           ║
+          ║   Foreman URL: {{ foreman_server_url }}                  ║
+          ║   Username: {{ foreman_username }}                       ║
+          ║                                                           ║
+          ║   Next Steps:                                            ║
+          ║   1. Upload Red Hat subscription manifest               ║
+          ║   2. Sync repositories                                   ║
+          ║   3. Publish and promote content views                   ║
+          ║   4. Register hosts using activation keys                ║
+          ║                                                           ║
+          ║   View detailed report:                                  ║
+          ║   cat reports/config-report-*.txt                        ║
+          ╚═══════════════════════════════════════════════════════════╝
+      tags: always
+
+# Additional specialized playbooks for specific operations
+
+- name: Upload and Configure Red Hat Subscription Manifest
+  hosts: foreman_servers
+  gather_facts: false
+  become: false
+  tags:
+    - manifest
+    - subscriptions
+
+  tasks:
+    - name: Check for manifest file
+      ansible.builtin.stat:
+        path: "{{ manifest_file_path }}"
+      register: manifest_file
+      delegate_to: localhost
+      when: manifest_file_path is defined
+
+    - name: Upload manifest to Foreman
+      theforeman.foreman.subscription_manifest:
+        server_url: "{{ foreman_server_url }}"
+        username: "{{ foreman_username }}"
+        password: "{{ foreman_password }}"
+        validate_certs: "{{ foreman_validate_certs | default(false) }}"
+        organization: "{{ item }}"
+        manifest_path: "{{ manifest_file_path }}"
+        state: present
+      loop: "{{ foreman_organizations | map(attribute='name') | list }}"
+      when:
+        - manifest_file_path is defined
+        - manifest_file.stat.exists
+
+- name: Sync Repositories
+  hosts: foreman_servers
+  gather_facts: false
+  become: false
+  tags:
+    - sync
+    - repositories
+
+  tasks:
+    - name: Trigger repository synchronization
+      theforeman.foreman.repository_sync:
+        server_url: "{{ foreman_server_url }}"
+        username: "{{ foreman_username }}"
+        password: "{{ foreman_password }}"
+        validate_certs: "{{ foreman_validate_certs | default(false) }}"
+        organization: "{{ item.organization }}"
+        product: "{{ item.product }}"
+        repository: "{{ item.name }}"
+      loop: "{{ foreman_repositories }}"
+      loop_control:
+        label: "{{ item.name }}"
+      async: 7200  # 2 hours timeout for large repos
+      poll: 0
+      register: sync_jobs
+
+    - name: Wait for repository synchronization
+      ansible.builtin.async_status:
+        jid: "{{ item.ansible_job_id }}"
+      register: sync_result
+      until: sync_result.finished
+      retries: 120
+      delay: 60
+      loop: "{{ sync_jobs.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when: sync_jobs is defined

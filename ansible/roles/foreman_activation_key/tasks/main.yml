@@ -1,0 +1,32 @@
+# Main tasks for foreman_activation_key role
+# Manages Activation Keys in Foreman/Katello
+
+---
+- name: Manage Foreman Activation Keys
+  theforeman.foreman.activation_key:
+    server_url: "{{ foreman_server_url }}"
+    username: "{{ foreman_username }}"
+    password: "{{ foreman_password }}"
+    validate_certs: "{{ foreman_validate_certs | default(false) }}"
+    name: "{{ item.name }}"
+    description: "{{ item.description | default(omit) }}"
+    organization: "{{ item.organization }}"
+    lifecycle_environment: "{{ item.lifecycle_environment }}"
+    content_view: "{{ item.content_view }}"
+    auto_attach: "{{ item.auto_attach | default(true) }}"
+    release_version: "{{ item.release_version | default(omit) }}"
+    service_level: "{{ item.service_level | default(omit) }}"
+    usage: "{{ item.usage | default(omit) }}"
+    host_collections: "{{ item.host_collections | default([]) }}"
+    content_overrides: "{{ item.content_overrides | default([]) }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ foreman_activation_keys }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: ak_result
+  retries: 3
+  delay: 5
+  until: ak_result is succeeded
+  tags:
+    - activation_keys
+    - foreman_api

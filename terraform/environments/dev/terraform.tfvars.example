@@ -1,0 +1,25 @@
+# Example Terraform Variables File
+# Copy this file to terraform.tfvars and fill in your values
+# DO NOT commit terraform.tfvars to Git - it's in .gitignore
+
+# Azure Configuration
+azure_location = "East US"
+
+# Network Security
+admin_source_ip = "1.2.3.4/32" # YOUR IP ADDRESS HERE - CHANGE THIS!
+
+# SSH Configuration
+admin_username = "foremanadmin"
+ssh_public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQ..." # YOUR SSH PUBLIC KEY
+
+# Foreman Configuration
+foreman_version = "3.9"
+katello_version = "4.11"
+foreman_fqdn    = "foreman-dev.yourdomain.com" # CHANGE THIS!
+
+# Security - Use environment variables instead:
+# export TF_VAR_foreman_admin_password="YourSecurePasswordHere"
+# foreman_admin_password = "SET_VIA_ENVIRONMENT_VARIABLE"
+
+# Ownership
+owner_email = "your.email@company.com"
