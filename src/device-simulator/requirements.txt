@@ -1,0 +1,11 @@
+# Azure IoT SDK
+azure-iot-device==2.13.0
+
+# Async support
+asyncio
+
+# Data handling
+dataclasses
+
+# Logging
+python-json-logger==2.0.7
